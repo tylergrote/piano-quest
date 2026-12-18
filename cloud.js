@@ -36,9 +36,10 @@ function firebase() {
   return fbPromise;
 }
 
-// The same shape the game already uses: doc().get / set / onSnapshot, with snap.exists, snap.data(), snap.metadata.fromCache
-function adapter(F, fs, key) {
-  const ref = F.doc(fs, 'families', key);
+// The same shape the game already uses: doc().get / set / onSnapshot, with snap.exists, snap.data(), snap.metadata.fromCache.
+// docKey is the save of the player on this device: the family key for the first player, family key + '-' + id for the others.
+function adapter(F, fs, docKey, key) {
+  const ref = F.doc(fs, 'families', docKey);
   // A family link opened in the other game (a guitar link in Piano Quest, say) moves to its own game
   // before this one shows or saves anything.
   let checked = false;
@@ -73,9 +74,40 @@ window.__pqQR = async (el, text) => {
 };
 window.__pqLink = () => window.__pqKey ? familyLink(window.__pqKey) : '';
 
+// ---------- players: the shared list (names, pictures, order), the family's parent code and each player's rank ----------
+// Kept in its own document (family key + '-roster'); the game keeps a copy on the device so the picker works offline.
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+function roster(F, fs, key) {
+  const ref = F.doc(fs, 'families', key + '-roster');
+  F.onSnapshot(ref, s => {
+    if (!s.exists()) return;
+    const r = s.data();
+    try { localStorage.setItem(window.__pqRK, JSON.stringify(r)); } catch (e) {}
+    window.dispatchEvent(new CustomEvent('roster-update', { detail: r }));
+  }, () => {});
+}
+window.__pqRoster = window.__pqKey ? {
+  // Merge a change into the list. Resolves true once the database has it.
+  async write(patch) {
+    try {
+      const { F, fs } = await firebase();
+      await withTimeout(F.setDoc(F.doc(fs, 'families', window.__pqKey + '-roster'), { ...patch, v: 1, app: APP, updatedAt: Date.now() }, { merge: true }), 12000);
+      return true;
+    } catch (e) { return false; }
+  },
+  // Start a new player's save, with the family's settings copied in.
+  async newPlayer(id, data) {
+    try {
+      const { F, fs } = await firebase();
+      await withTimeout(F.setDoc(F.doc(fs, 'families', window.__pqKey + '-' + id), { ...data, v: 2, app: APP, updatedAt: Date.now() }), 15000);
+      return true;
+    } catch (e) { return false; }
+  }
+} : null;
+
 const key = window.__pqKey;
 if (key) {
-  firebase().then(({ F, fs }) => window.__resolveDb(adapter(F, fs, key))).catch(() => window.__resolveDb(null));
+  firebase().then(({ F, fs }) => { window.__resolveDb(adapter(F, fs, window.__pqDoc || key, key)); roster(F, fs, key); }).catch(() => window.__resolveDb(null));
 } else {
   window.__resolveDb(null);
   setup();

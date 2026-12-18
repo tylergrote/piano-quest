@@ -46,3 +46,7 @@ To add another device later, open **Parent corner → Add a device** for the lin
 Hosting is GitHub Pages (main branch, root folder). The free tiers of GitHub Pages and Firebase cover this easily.
 
 [Guitar Quest](https://github.com/tylergrote/guitar-quest) runs on this same engine, website and Firebase project. Its family documents say `app: "guitar"` (Piano Quest's say `app: "piano"`, or nothing for the first family). Each game keeps its own storage and offline cache, and a family link opened in the wrong game moves to the right one.
+
+### Players
+
+One family link can hold several players. The first player's save is the family document itself, so a family set up before players existed keeps all its progress. Each added player gets a save of their own (`<family ID>-<player ID>`), and the shared list of names, pictures (`art/av-a.png`, `av-b.png`, `av-c.png`), order and the family's parent code lives in `<family ID>-roster`. Each device remembers which player it is on; when there is more than one player, the game opens on a *Who's playing?* screen, and the player's picture at the top switches players. A parent adds, renames, reorders and removes players in the Parent corner. Removing a player only hides them: adding the same name again brings their progress back.

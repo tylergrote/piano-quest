@@ -17,6 +17,9 @@
 (()=>{const ok=k=>/^[A-Za-z0-9_-]{24,64}$/.test(k||'');let k=null;
  try{const u=new URL(location.href);k=u.searchParams.get('f');if(ok(k)){const p=localStorage.getItem('pq-family');if(ok(p)&&p!==k)window.__pqPrev=p;localStorage.setItem('pq-family',k)}else{k=localStorage.getItem('pq-family');if(ok(k)){u.searchParams.set('f',k);history.replaceState(null,'',u.pathname+u.search+u.hash)}}}catch(e){}
  window.__pqKey=ok(k)?k:null;
+ /* Which player this device is on. 'main' is the first player, saved under the family key; each other player has a save of their own. */
+ const K=window.__pqKey,PK='pq-player:'+K;let p='main';try{const v=K&&localStorage.getItem(PK);if(/^p[a-z0-9]{6}$/.test(v||''))p=v}catch(e){}
+ window.__pqPlayer=p;window.__pqDoc=K?(p==='main'?K:K+'-'+p):null;window.__pqPK=PK;window.__pqWho='pq-who:'+K;window.__pqRK='pq-roster:'+K;
  window.__dbReady=new Promise(r=>{window.__resolveDb=r});
  window.claude={use:n=>n==='db'?window.__dbReady:Promise.resolve(null)};})();
 </script>
@@ -56,6 +59,7 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;-webkit
 </style>
 <header class="top g">
   <svg class="crest" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#ff6f91"/><rect x="7" y="10" width="26" height="21" rx="3" fill="#fbf3ff"/><path d="M13.5 10v21M20 10v21M26.5 10v21" stroke="#cdbbe9" stroke-width="1.2"/><path d="M11.5 10h4v11h-4ZM18 10h4v11h-4ZM24.5 10h4v11h-4Z" fill="#1e1233"/></svg>
+  <button class="ib" data-act="who" id="whoBtn" aria-label="Switch player" hidden></button>
   <h1><span id="appName">Piano Quest</span><small id="sync">Loading your quest…</small></h1>
   <button class="ib" data-act="mute" id="muteBtn" aria-label="Turn sound off"></button>
   <button class="ib" data-act="parent" aria-label="Parent corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg><span class="dot" id="pDot" hidden></span></button>
@@ -441,6 +445,27 @@ button,.qb,.bq,.bd,.chk{touch-action:manipulation;-webkit-user-select:none;user-
   <button class="btn pri" id="suGo">Start playing</button>
  </div>
 </div></div>
+<div class="ov who" id="who" hidden role="dialog" aria-modal="true" aria-labelledby="whoT"><div class="pkbox"><h2 id="whoT">Who's playing?</h2><div id="whoList" class="pklist"></div></div></div>
+<style>
+.who{z-index:65;background:var(--sky)}
+#modal{z-index:45}
+.pkbox{width:min(100%,520px);display:grid;gap:12px}
+.pkbox h2{font-size:clamp(30px,6vw,42px);color:var(--gold);text-align:center;margin-bottom:6px}
+.pklist{display:grid;gap:12px}
+.pkb{display:flex;align-items:center;gap:16px;width:100%;min-height:96px;padding:12px 18px;border-radius:22px;border:2px solid var(--line);background:var(--panel);text-align:left}
+.pkb:active{border-color:var(--gold);transform:scale(.99)}
+.pkav{width:72px;height:72px;flex:none;object-fit:contain}.pkb .avl.pkav{width:64px;height:64px;margin:4px;font-size:30px}
+.pkn{display:grid;gap:1px}.pkn b{font-size:24px;line-height:1.2}.pkn small{font-size:15px;font-weight:700;color:var(--muted)}.pkn .pkp{color:var(--gold)}
+.avl{display:grid;place-items:center;border-radius:50%;background:var(--rose);color:#fbf3ff;font:800 22px/1 Nunito,sans-serif}
+#whoBtn{width:48px;height:48px;border:0;background:none;border-radius:50%}#whoBtn .hav{width:48px;height:48px;object-fit:contain}#whoBtn .avl{width:42px;height:42px}
+.lav{width:44px;height:44px;flex:none;object-fit:contain}.avl.lav{width:40px;height:40px;margin:2px;font-size:18px}
+.pwho{display:flex;gap:12px;align-items:center;background:var(--panel2);border-radius:14px;padding:10px 12px}
+.plform{display:grid;gap:8px;margin-top:10px;background:var(--night);border-radius:14px;padding:12px}
+.avpick{display:flex;flex-wrap:wrap;gap:10px}
+.avb{width:72px;height:72px;border-radius:16px;border:2px solid var(--line);background:var(--panel);padding:4px;display:grid;place-items:center}
+.avb.on{border-color:var(--gold);background:var(--panel2)}.avb img{width:60px;height:60px;object-fit:contain}.avb .avl{width:52px;height:52px;font-size:18px}
+@media (min-width:700px){.pkbox{width:min(100%,600px);gap:16px}.pkb{min-height:120px;padding:14px 24px;gap:22px}.pkav{width:96px;height:96px}.pkb .avl.pkav{width:84px;height:84px;margin:6px;font-size:38px}.pkn b{font-size:30px}.pkn small{font-size:18px}}
+</style>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="fx" aria-hidden="true"></div>
 
@@ -543,13 +568,13 @@ const svgImg=(href,x,y,w,h)=>{const i=document.createElementNS(NS,'image');i.set
 function placeArt(f){const u='art/'+f;
  if(f==='map-bg.webp'){const g=$('#mapArt');if(!g.firstChild)g.appendChild(svgImg(u,0,0,1000,580));return}
  const m=/^lm(\d)\.png$/.exec(f);if(m){const g=$('#lm'+m[1]+' .art');if(g&&!g.dataset.art){g.appendChild(svgImg(u,-90,-165,180,180));g.dataset.art='1'}return}
- if(f==='hero.png'){const b=$('#token .bob');if(b&&!$('#token').dataset.art){b.appendChild(svgImg(u,-25,-25,50,50));$('#token').dataset.art='1'}return}
+ if(/^av-[a-z]\.png$/.test(f)){setToken();return}
  const fill=(el,vb,w,h)=>{if(!el||el.dataset.art)return;el.setAttribute('viewBox',vb);el.insertBefore(svgImg(u,0,0,w,h),el.firstChild);el.dataset.art='1'};
  if(f==='crest.png')fill($('svg.crest'),'0 0 40 40',40,40);
  if(f==='chest.png')fill($('.vhero svg'),'0 0 100 100',100,100);
  if(f==='coin.png')fill($('#coins').parentNode.querySelector('svg'),'0 0 24 24',24,24);
  if(f==='d20.png')fill($('#d20 svg'),'0 0 100 100',100,100)}
-const ART_FILES=['map-bg.webp','hero.png','lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png','crest.png','coin.png','chest.png','d20.png',
+const ART_FILES=['map-bg.webp','av-a.png','av-b.png','av-c.png','lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png','crest.png','coin.png','chest.png','d20.png',
  ...[1,2,3,4,5,6].flatMap(n=>['boss-'+n+'.png','boss-'+n+'-down.png']),...['tempo','memory','detective','drama','composer','comeback','repertoire','recording','explorer'].map(b=>'badge-'+b+'.png')];
 let artT=0;
 function loadArt(){ART_FILES.forEach(f=>{const im=new Image();im.decoding='async';
@@ -595,7 +620,7 @@ const findLog=(k,q)=>S.log.find(e=>e.k===k&&e.q===q);
 function trim(){if(S.log.length<=1500)return;const cut=Date.now()-150*864e5,keep=[];for(const e of S.log){if(['quest','side','bonus'].includes(e.k)&&e.t<cut)S.arch+=e.x;else keep.push(e)}S.log=keep}
 
 /* ---------- saving ---------- */
-const LSK='apq-state'+(window.__pqKey?':'+window.__pqKey:'');
+const LSK='apq-state'+(window.__pqDoc?':'+window.__pqDoc:'');
 let ref=null,ready=false,saving=false,dirty=false,saveT=0,sync='local',base=0,sending=-1,pend=[],noDb=false;
 function cacheLocal(){try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}
 function loadLocal(){try{const r=localStorage.getItem(LSK);if(r){const o=norm(JSON.parse(r));if(o.updatedAt>S.updatedAt)S=o}}catch(e){}}
@@ -625,6 +650,73 @@ async function connect(){let db=null;try{db=await window.claude?.use?.('db')}cat
   adopt(r);if(dirty)flush()
  },()=>{clearTimeout(to);if(!ready)setSync('local')})}catch(e){clearTimeout(to);setSync('local')}}
 const syncNote=()=>sync==='saved'||sync==='saving'?'Progress syncs to every device that opened your family link.':'Right now progress is saved on this device only. It syncs again once the internet is back.';
+
+/* ---------- players: each has their own save; the list, pictures, order and parent code are shared by the family ---------- */
+const PID=window.__pqPlayer||'main',DEF_AV='a',AVS=['a','b','c'];
+function normRoster(r){if(!r||typeof r!=='object'||!r.players||typeof r.players!=='object')return null;const P={};
+ for(const [id,p] of Object.entries(r.players)){if(!(id==='main'||/^p[a-z0-9]{6}$/.test(id))||!p||typeof p!=='object')continue;
+  const q=p.s&&typeof p.s==='object'?{r:Math.max(0,Math.min(RANKS.length-1,Math.round(+p.s.r)||0)),L:Math.max(1,Math.round(+p.s.L)||1),p:Math.max(0,Math.round(+p.s.p)||0)}:null;
+  P[id]={n:String(p.n||'').slice(0,20),av:AVS.includes(p.av)?p.av:'x',o:+p.o||0,s:q,gone:!!p.gone}}
+ return{players:P,pin:/^\d{4}$/.test(r.pin||'')?r.pin:''}}
+let RO=null;try{RO=normRoster(JSON.parse(localStorage.getItem(window.__pqRK)||'null'))}catch(e){}
+const ppin=()=>(RO&&RO.pin)||S.pin;
+function playerList(){if(!RO)return[{id:'main',n:S.name,av:DEF_AV,o:0,s:null}];
+ return Object.entries(RO.players).filter(([,p])=>!p.gone).map(([id,p])=>({id,...p})).sort((a,b)=>a.o-b.o||(a.id==='main'?-1:b.id==='main'?1:a.id<b.id?-1:1))}
+const me=()=>(RO&&RO.players[PID])||{n:S.name,av:PID==='main'?DEF_AV:'x'};
+const pname=()=>me().n||S.name;
+const multi=()=>playerList().length>1;
+const liveSum=()=>{const x=xp();return{r:rankOf(x),L:levelOf(Math.max(0,x)),p:pendCount()}};
+const rankLine=p=>{const q=p.id===PID?liveSum():p.s;return q?RANKS[q.r].n+' · Level\u00a0'+q.L:'Ready to start'};
+function avHTML(p,c){return AVS.includes(p.av)?`<img class="${c}" src="art/av-${p.av}.png" alt="">`:`<span class="${c} avl" aria-hidden="true">${esc((p.n||'★')[0].toUpperCase())}</span>`}
+function setToken(){const t=$('#token'),b=t&&t.querySelector('.bob');if(!b)return;const f='av-'+me().av+'.png',old=b.querySelector('image');
+ if(old&&old.dataset.f===f)return;if(old)old.remove();delete t.dataset.art;
+ if(ART[f]){const i=svgImg('art/'+f,-25,-25,50,50);i.dataset.f=f;b.appendChild(i);t.dataset.art='1'}}
+function renderPlayers(){const m=multi(),b=$('#whoBtn');if(!b)return;b.hidden=!m;const cr=$('.top .crest');if(cr)cr.toggleAttribute('hidden',m);
+ if(m){const p=me();b.innerHTML=avHTML(p,'hav');b.setAttribute('aria-label','Switch player')}setToken()}
+let whoOn=false;
+function openWho(){whoOn=true;$('#whoList').innerHTML=playerList().map(p=>{const q=p.id===PID?liveSum():p.s;
+  return `<button class="pkb" data-act="who-pick" data-id="${p.id}">${avHTML(p,'pkav')}<span class="pkn"><b>${esc(p.n||'Player')}</b><small>${esc(rankLine(p))}</small>${q&&q.p?`<small class="pkp">${q.p} waiting for a parent</small>`:''}</span></button>`}).join('');
+ $('#who').hidden=false;setTimeout(()=>{const f=$('#whoList button');if(f)f.focus()},40)}
+/* opens by itself only when the game starts (or the list first arrives on a new device), never in the middle of play */
+const bootT=Date.now();
+function maybeWho(){if(whoOn||!multi()||Date.now()-bootT>8000||!$('#parentOv').hidden||!$('#modal').hidden)return;try{if(sessionStorage.getItem(window.__pqWho))return}catch(e){}openWho()}
+function pickPlayer(id){try{sessionStorage.setItem(window.__pqWho,'1')}catch(e){}$('#who').hidden=true;
+ if(id===PID||!playerList().some(p=>p.id===id))return;
+ const go=()=>{try{localStorage.setItem(window.__pqPK,id)}catch(e){}location.reload()};
+ const sw=()=>{clearTimeout(saveT);clearTimeout(sumT);const w=[];if(dirty||saving)w.push(flush());const q=liveSum(),o=RO&&RO.players[PID]&&RO.players[PID].s;
+  if(RO&&RO.players[PID]&&window.__pqRoster&&!noDb&&(!o||o.r!==q.r||o.L!==q.L||o.p!==q.p))w.push(window.__pqRoster.write({players:{[PID]:{s:q}}}));
+  if(w.length)Promise.race([Promise.all(w),new Promise(r=>setTimeout(r,2500))]).then(go,go);else go()};
+ if(T.run){modal({title:'Switch players?',body:'<p>The practice timer is running. Switching players stops it.</p>',actions:[{label:'Keep practicing',cls:'pri'},{label:'Switch',cls:'ghost',fn:sw}]});return}
+ sw()}
+let sumT=0;
+function queueSum(){if(!RO||!RO.players[PID])return;clearTimeout(sumT);sumT=setTimeout(()=>{if(!RO||!RO.players[PID]||!window.__pqRoster||noDb)return;if(!ready){queueSum();return}
+ const q=liveSum(),o=RO.players[PID].s;if(!o||o.r!==q.r||o.L!==q.L||o.p!==q.p)window.__pqRoster.write({players:{[PID]:{s:q}}})},2500)}
+function onRoster(r){const n=normRoster(r);if(!n)return;RO=n;
+ if(PID!=='main'&&RO.players.main&&(!RO.players[PID]||RO.players[PID].gone)){try{localStorage.setItem(window.__pqPK,'main')}catch(e){}location.reload();return}
+ renderName();renderPend();if(!$('#who').hidden)openWho();
+ const fe=document.activeElement;if(!$('#parentOv').hidden&&isUnlocked()&&!(fe&&fe.closest&&fe.closest('#pBody input,#pBody select')))renderParent();
+ maybeWho();queueSum()}
+addEventListener('roster-update',e=>onRoster(e.detail));
+/* Parent corner: add, rename, reorder and remove players */
+let plEd=null,plAv=null;
+async function plWrite(patch,msg){const R=window.__pqRoster;if(!R){toast('Players need the internet. Try again in a moment.');return false}
+ if(!RO){patch.players=Object.assign({main:Object.assign({n:(PID==='main'&&S.name)||'Player 1',av:DEF_AV,o:0},PID==='main'?{s:liveSum()}:{})},patch.players);if(!patch.pin&&S.pin)patch.pin=S.pin}
+ if(!await R.write(patch)){toast("Couldn't save. Check the internet and try again.");return false}
+ if(msg)toast(msg);return true}
+async function addPlayer(n,av){const R=window.__pqRoster;if(!R){toast('Adding a player needs the internet.');return false}
+ const o=playerList().length,back=RO&&Object.entries(RO.players).find(([,p])=>p.gone&&p.n.toLowerCase()===n.toLowerCase());
+ if(back)return plWrite({players:{[back[0]]:{n,av,o,gone:false}}},n+' is back, with all their progress.');
+ const id='p'+Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');
+ if(!await R.newPlayer(id,{name:n,pin:ppin(),goal:S.goal,cap:S.cap,shop:S.shop?JSON.parse(JSON.stringify(S.shop)):null})){toast("Couldn't add the player. Check the internet and try again.");return false}
+ return plWrite({players:{[id]:{n,av,o}}},n+' was added. Tap the picture at the top to switch players.')}
+function plSection(){if(!window.__pqKey)return'';const L=playerList(),ed=plEd&&plEd!=='new'?L.find(p=>p.id===plEd):null,adding=plEd==='new';
+ const used=new Set(L.map(p=>p.av)),av=plAv||(ed?ed.av:(AVS.find(a=>!used.has(a))||'x'));
+ const form=(adding||ed)?`<div class="plform"><label for="plName">${ed?'Name':'First name'}</label><input id="plName" maxlength="20" autocomplete="off" value="${esc(ed?ed.n:'')}">
+ <span class="fl">Picture</span><div class="avpick">${[...AVS,'x'].map((a,i)=>`<button class="avb${a===av?' on':''}" data-act="pp-pl-av" data-av="${a}" aria-pressed="${a===av}" aria-label="${a==='x'?'First letter of the name':'Picture '+(i+1)}">${a==='x'?'<span class="avl">Aa</span>':`<img src="art/av-${a}.png" alt="">`}</button>`).join('')}</div>
+ <div class="row"><button class="btn pri sm" data-act="pp-pl-save">${ed?'Save':'Add player'}</button><button class="btn ghost sm" data-act="pp-pl-cancel">Cancel</button>${ed&&ed.id!=='main'?`<button class="btn ghost sm" data-act="pp-pl-rm" data-id="${ed.id}">Remove</button>`:''}</div></div>`:'';
+ return `<h3>Players</h3><p class="muted small">Each player has their own quests, XP, coins, badges and prizes. The family link and parent code are shared. When the game opens, each player taps their name.</p>
+ <ul class="plist pls">${L.map((p,i)=>`<li>${avHTML(p,'lav')}<span>${esc(p.n||'Player')}<em>${p.id===PID?'Playing on this device now':esc(rankLine(p))}</em></span>${i?`<button class="btn ghost sm" data-act="pp-pl-up" data-id="${p.id}" aria-label="Move ${esc(p.n)} up">Move up</button>`:''}<button class="btn ghost sm" data-act="pp-pl-edit" data-id="${p.id}">Edit</button></li>`).join('')}</ul>
+ ${form||(L.length<6?'<div class="row"><button class="btn sm" data-act="pp-pl-new">Add a player</button></div>':'')}`}
 
 /* ---------- sound ---------- */
 let AC=null,muted=false;try{muted=localStorage.getItem('apq-mute')==='1'}catch(e){}
@@ -703,7 +795,7 @@ function renderMap(){const svg=$('#map');if(!svg||!svg.getBoundingClientRect().w
   $$('.lm').forEach((g,i)=>g.classList.toggle('locked',i>r));
   const w=$('#mapwrap');if(!mapScrolled&&w.scrollWidth>w.clientWidth+4){w.scrollLeft=Math.max(0,pt.x/1000*svg.clientWidth-w.clientWidth/2);mapScrolled=true}
  }catch(e){}}
-function renderName(){const n=S.name,t=n?n+(/s$/i.test(n)?"'":"'s")+' Piano Quest':'Piano Quest';$('#appName').textContent=t;document.title=t;$('#tokInit').textContent=n?n[0].toUpperCase():'★'}
+function renderName(){const n=pname(),t=n?n+(/s$/i.test(n)?"'":"'s")+' Piano Quest':'Piano Quest';$('#appName').textContent=t;document.title=t;$('#tokInit').textContent=n?n[0].toUpperCase():'★';renderPlayers()}
 function renderHUD(){renderName();const x=xp(),r=rankOf(x),L=levelOf(Math.max(0,x)),t=dayXP(dkey()),c=coins(),a=LV[L-1],b=LV[L],ws=weekStreak();
  $('#rNum').textContent=r+1;$('#lvNum').textContent=L;$('#rName').textContent=RANKS[r].n;$('#rStar').textContent=r===6&&L>GML?' ★'+(L-GML):'';$('#totXP').textContent=fmt(x);
  $('#xpBar').style.width=Math.max(0,Math.min(100,(x-a)/(b-a)*100))+'%';
@@ -791,8 +883,8 @@ function checkWild(){const c=S.wild.cur,live=wildLive(c),o=$('#wild');
  if(live&&mine&&o.hidden&&c.t0!==wildHid&&c.t0!==wildHere&&$('#celeb').hidden&&$('#modal').hidden&&$('#parentOv').hidden)setTimeout(()=>{const x=S.wild.cur;if($('#wild').hidden&&wildLive(x)&&x.t0!==wildHid&&x.t0!==wildHere)openWild()},60)}
 function renderJournal(){const B=S.wild.book;$('#journal').innerHTML=WILD.map((w,i)=>{const m=i+1,n=B[m]|0,g=B['g'+m]|0;return `<div class="jc${n?'':' lock'}">${wildArt(m,false,!n)}<b>${n?w.n:'???'}</b><span>${n?'Beaten '+n+(n===1?' time':' times'):'Not met yet'}</span>${g?`<em>Golden ×${g}</em>`:''}</div>`}).join('')}
 const pendCount=()=>S.vouchers.filter(v=>v.st==='pending').length+Object.keys(S.pendB).length+S.bosses.filter(b=>b.j&&!b.s[5]).length;
-function renderPend(){const n=pendCount(),d=$('#pDot');d.hidden=!n;d.textContent=n;$('#nag').hidden=!!S.pin;$('#clockNag').hidden=!clockBack()}
-function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild()}
+function renderPend(){const n=pendCount(),d=$('#pDot');d.hidden=!n;d.textContent=n;$('#nag').hidden=!!ppin();$('#clockNag').hidden=!clockBack()}
+function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild();queueSum()}
 
 /* ---------- timer ---------- */
 let T={p:'full',run:false,st:0,el:0,ph:0,fin:false},tI=0,wake=null;
@@ -820,7 +912,7 @@ const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-US',{weekday:
 const fmtWait=s=>{const n=s<60?s:Math.ceil(s/60),u=s<60?'second':'minute';return n+' '+u+(n===1?'':'s')};
 const shopRow=it=>`<div class="frow se" data-id="${esc(it.id)}"><input class="seN" maxlength="80" value="${esc(it.n)}" aria-label="Reward name"><input class="seC" type="number" min="1" value="${+it.c||1}" aria-label="Coin price"><button class="ib" data-act="pp-shop-rm" aria-label="Remove reward">×</button></div>`;
 function renderParent(){const B=$('#pBody');clearTimeout(lkT);
- if(!S.pin){B.innerHTML='<p><b>Grown-ups only.</b> Pick a 4-digit code '+esc(S.name||'your player')+' doesn\'t know. You\'ll use it to approve rewards, badges and final boss battles.</p><label for="pinNew">New parent code</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><label for="pinNew2">Type it again</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><div class="mact"><button class="btn pri" data-act="pp-setpin">Save code</button></div>';return}
+ if(!ppin()){B.innerHTML='<p><b>Grown-ups only.</b> Pick a 4-digit code '+esc(pname()||'your player')+' doesn\'t know. You\'ll use it to approve rewards, badges and final boss battles.</p><label for="pinNew">New parent code</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><label for="pinNew2">Type it again</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><div class="mact"><button class="btn pri" data-act="pp-setpin">Save code</button></div>';return}
  if(!isUnlocked()){unlocked=0;const wait=Math.ceil((lk.u-Date.now())/1000);
   B.innerHTML=`<p>Enter the parent code to continue.</p><label for="pinIn">Parent code</label><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"${wait>0?' disabled':''}><p class="err" id="pinErr">${wait>0?'Too many tries. Try again in '+fmtWait(wait)+'.':''}</p><div class="mact"><button class="btn pri" data-act="pp-unlock"${wait>0?' disabled':''}>Unlock</button></div>`;
   if(wait>0)lkT=setTimeout(()=>{if(!$('#parentOv').hidden)renderParent()},Math.min(wait,30)*1000);else setTimeout(()=>{const i=$('#pinIn');if(i)i.focus()},40);return}
@@ -830,7 +922,7 @@ function renderParent(){const B=$('#pBody');clearTimeout(lkT);
   ...pf.map(x=>`<li><span>Final battle: ${esc(x.n)}<em>A polished performance · asked ${when(x.j)}</em></span><button class="btn pri sm" data-act="pp-boss-ok" data-b="${esc(x.id)}">Defeated · +150 XP</button><button class="btn ghost sm" data-act="pp-boss-no" data-b="${esc(x.id)}">Not yet</button></li>`)];
  const recent=S.log.slice(-40).reverse(),fut=S.log.filter(e=>e.t>Date.now()+SKEW).length,ahead=S.maxT>Date.now()+SKEW,behind=clockBack();
  const clk=(fut||ahead||behind)?`<h3>Clock warning</h3><p>${behind?"This device's clock is earlier than the last quest, so quests are paused here.":'Some activity is dated in the future'+(fut?' ('+fut+' '+(fut===1?'entry':'entries')+')':'')+'. That usually means the device date was changed to get extra turns.'}</p><div class="row"><button class="btn pri sm" data-act="pp-clock-fix">Remove future activity and unlock</button><button class="btn ghost sm" data-act="pp-clock-ok">The clock is right, just unlock</button></div>`:'';
- B.innerHTML=`${clk}<h3>Waiting for your okay</h3>${appr.length?'<ul class="plist">'+appr.join('')+'</ul>':'<p class="muted">Nothing waiting right now.</p>'}
+ B.innerHTML=`${multi()?`<p class="pwho">${avHTML(me(),'lav')}<span>You're looking at <b>${esc(pname())}</b>'s game. Approvals, activity, goal, limit and shop on this page are just for ${esc(pname())}. Switch players to see someone else's.</span></p>`:''}${clk}<h3>Waiting for your okay</h3>${appr.length?'<ul class="plist">'+appr.join('')+'</ul>':'<p class="muted">Nothing waiting right now.</p>'}
  <h3>Recent activity</h3><p class="muted small">Each entry shows when it was logged, so a burst of taps is easy to spot. Remove anything that didn't really happen.</p>
  ${recent.length?'<ul class="plist act">'+recent.map(e=>`<li><span>${esc(e.l)}<em>${when(e.t)} · ${e.x>=0?'+':''}${e.x} XP</em></span>${['quest','side','bonus','wild','back'].includes(e.k)?`<button class="btn ghost sm" data-act="pp-rm" data-id="${esc(e.id)}">Remove</button>`:''}</li>`).join('')+'</ul>':'<p class="muted">No activity yet.</p>'}
  <h3>Wild monsters</h3><p class="muted small">Hear her practicing? Send a surprise battle to her screen. It doesn't count toward her 2 a day.</p><div class="row"><button class="btn pri sm" data-act="pp-wild">Send a wild monster</button></div>
@@ -841,7 +933,8 @@ function renderParent(){const B=$('#pBody');clearTimeout(lkT);
  <h3>Reward shop</h3><p class="muted small">Name and coin price for each treasure. She earns 1 coin per 20 XP. Steady practice, 5 days a week, comes to about 140–150 coins (about $35–40) a month.</p>
  <div id="shopEd" style="display:grid;gap:8px">${shop().map(shopRow).join('')}</div>
  <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>
- ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on her iPad or your phone, then tap Share, Add to Home Screen. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div><div class="qr" id="famQR"></div>`:''}
+ ${plSection()}
+ ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div><div class="qr" id="famQR"></div>`:''}
  <h3>Parent code</h3><div class="frow"><input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off" aria-label="New parent code"><button class="btn" data-act="pp-setpin">Change code</button></div>
  <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`;
  if(window.__pqQR&&$('#famQR'))window.__pqQR($('#famQR'),window.__pqLink())}
@@ -915,15 +1008,33 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  case 'pp-wild':{if(wildLive(S.wild.cur)){toast('A wild monster is already out there.');break}if(!spawnWild('parent'))break;$('#parentOv').hidden=true;unlocked=0;toast('A wild '+WILD[S.wild.cur.m-1].n+' is on its way to her screen!',{label:'Show it here',fn:()=>{wildHere=0;openWild()}});break}
  case 'mute':muted=!muted;try{localStorage.setItem('apq-mute',muted?'1':'0')}catch(err){}renderMute();if(!muted)SND.soft();break;
  case 'parent':$('#parentOv').hidden=false;renderParent();break;
+ case 'who':openWho();break;
+ case 'who-pick':pickPlayer(b.dataset.id);break;
+ case 'pp-pl-new':plEd='new';plAv=null;renderParent();setTimeout(()=>{const i=$('#plName');if(i)i.focus()},40);break;
+ case 'pp-pl-edit':plEd=b.dataset.id;plAv=null;renderParent();setTimeout(()=>{const i=$('#plName');if(i)i.focus()},40);break;
+ case 'pp-pl-cancel':plEd=null;plAv=null;renderParent();break;
+ case 'pp-pl-av':plAv=b.dataset.av;$$('.avb').forEach(x=>{const on=x.dataset.av===plAv;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});break;
+ case 'pp-pl-up':{const L=playerList(),i=L.findIndex(p=>p.id===b.dataset.id);if(i<1)break;[L[i-1],L[i]]=[L[i],L[i-1]];
+  plWrite({players:Object.fromEntries(L.map((p,j)=>[p.id,{o:j}]))}).then(ok=>{if(ok)renderParent()});break}
+ case 'pp-pl-save':{const n=($('#plName').value||'').trim().replace(/\s+/g,' ').slice(0,20);if(!n){toast('Type a first name.');break}
+  const on=$('.avb.on'),av=on?on.dataset.av:'x';
+  if(playerList().some(p=>p.id!==plEd&&(p.n||'').toLowerCase()===n.toLowerCase())){toast('There is already a player named '+n+'.');break}
+  b.disabled=true;const fin=ok=>{b.disabled=false;if(ok){plEd=null;plAv=null;renderParent()}};
+  if(plEd&&plEd!=='new')plWrite({players:{[plEd]:{n,av}}},'Saved.').then(fin);else addPlayer(n,av).then(fin);break}
+ case 'pp-pl-rm':{const p=playerList().find(x=>x.id===b.dataset.id);if(!p||p.id==='main')break;
+  modal({title:'Remove '+p.n+'?',body:'<p>'+esc(p.n)+' leaves the player list. Their progress is kept: add a player with the same name to bring it all back.</p>',
+   actions:[{label:'Keep',cls:'pri'},{label:'Remove',cls:'ghost',fn:()=>{plWrite({players:{[p.id]:{gone:true}}},p.n+' was removed.').then(ok=>{if(ok){plEd=null;renderParent()}})}}]});break}
  case 'pp-copy':{const i=$('#famLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Family link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
  case 'pp-close':$('#parentOv').hidden=true;unlocked=0;break;
  case 'c-close':$('#celeb').hidden=true;break;
  case 'pp-unlock':{if(lk.u>Date.now()){renderParent();break}const v=$('#pinIn').value.trim();
-  if(v===S.pin){lk={n:0,u:0};setLK();unlocked=Date.now();renderParent()}
+  if(v===ppin()){lk={n:0,u:0};setLK();unlocked=Date.now();renderParent()}
   else{lk.n++;if(lk.n>=3)lk.u=Date.now()+60000*2**(lk.n-3);setLK();SND.soft();renderParent();if(lk.u<=Date.now())$('#pinErr').textContent="That code doesn't match."}break}
- case 'pp-setpin':{if(S.pin&&!isUnlocked()){renderParent();break}const v=$('#pinNew').value.trim(),v2=$('#pinNew2')?$('#pinNew2').value.trim():v;
+ case 'pp-setpin':{if(ppin()&&!isUnlocked()){renderParent();break}const v=$('#pinNew').value.trim(),v2=$('#pinNew2')?$('#pinNew2').value.trim():v;
   if(!/^\d{4}$/.test(v)){toast('Use exactly 4 digits.');break}if(v!==v2){toast("The two codes don't match.");break}
-  act(()=>{S.pin=v},{parent:true});unlocked=Date.now();renderParent();toast('Parent code saved.');break}
+  const done=()=>{act(()=>{S.pin=v},{parent:true});unlocked=Date.now();renderParent();toast('Parent code saved.')};
+  if(RO){b.disabled=true;plWrite({pin:v}).then(ok=>{b.disabled=false;if(ok)done()});break}
+  done();break}
  case 'pp-given':case 'pp-refund':{const id=b.dataset.id;act(()=>{const v=S.vouchers.find(x=>x.id===id);if(v)v.st=a==='pp-given'?'given':'refunded'},{parent:true});renderParent();toast(a==='pp-given'?'Marked as given.':'Coins refunded.');break}
  case 'pp-badge-ok':{const bd=BADGES.find(x=>x.id===b.dataset.id);if(!bd||!S.pendB[bd.id])break;act(()=>{delete S.pendB[bd.id];if(!S.badges[bd.id]){S.badges[bd.id]=Date.now();addLog('badge',bd.id,'Badge: '+bd.n,50)}},{parent:true});renderParent();celebrate('Badge approved',bd.n,bd.d+'. +50 XP!',crest(bd.g,true));break}
  case 'pp-badge-no':{const id=b.dataset.id;act(()=>{delete S.pendB[id]},{parent:true});renderParent();break}
@@ -960,7 +1071,7 @@ let lastDay=dkey();
 function start(d){d=d||{};loadLocal();
  if(d.S){const h=norm(d.S);if(h.updatedAt>S.updatedAt)S=h}
  if(d.T&&PLANS[d.T.p]){T=Object.assign(T,d.T);if(T.run){T.st=Date.now();tI=setInterval(tick,500)}}
- show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();
+ show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();
  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S:{...S,pin:''},T:{...T,el:tEl(),st:0}}));
  setInterval(()=>{if(dkey()!==lastDay){lastDay=dkey();render()}},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dkey()!==lastDay){lastDay=dkey();render()}if(T.run)renderTimer();renderPend()}})}
