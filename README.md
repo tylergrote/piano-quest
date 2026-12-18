@@ -50,3 +50,5 @@ Hosting is GitHub Pages (main branch, root folder). The free tiers of GitHub Pag
 ### Players
 
 One family link can hold several players. The first player's save is the family document itself, so a family set up before players existed keeps all its progress. Each added player gets a save of their own (`<family ID>-<player ID>`), and the shared list of names, pictures (`art/av-a.png`, `av-b.png`, `av-c.png`), order and the family's parent code lives in `<family ID>-roster`. Each device remembers which player it is on; when there is more than one player, the game opens on a *Who's playing?* screen, and the player's picture at the top switches players. A parent adds, renames, reorders and removes players in the Parent corner. Removing a player only hides them: adding the same name again brings their progress back.
+
+Each Piano Quest player is **Beginner** or **Intermediate**, set in the Parent corner. Beginner is for someone just starting: 15-minute sessions, finger warm-ups, finding notes, one hand at a time, then hands together, with easier badges, bosses, bingo, monthly challenges and monsters (the same art and ranks). Intermediate is the original game.
