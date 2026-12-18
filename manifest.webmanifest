@@ -1,0 +1,14 @@
+{
+  "name": "Piano Quest",
+  "short_name": "Piano Quest",
+  "description": "A fantasy piano practice game.",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#160b2b",
+  "theme_color": "#160b2b",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

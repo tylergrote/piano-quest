@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Piano Quest</title>
+<meta name="theme-color" content="#160b2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piano Quest">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<script>
+/* Family link: ?f=<key> picks which family's game this device plays. Kept in the address so Add to Home Screen keeps it. */
+(()=>{const ok=k=>/^[A-Za-z0-9_-]{24,64}$/.test(k||'');let k=null;
+ try{const u=new URL(location.href);k=u.searchParams.get('f');if(ok(k))localStorage.setItem('pq-family',k);else{k=localStorage.getItem('pq-family');if(ok(k)){u.searchParams.set('f',k);history.replaceState(null,'',u.pathname+u.search+u.hash)}}}catch(e){}
+ window.__pqKey=ok(k)?k:null;
+ window.__dbReady=new Promise(r=>{window.__resolveDb=r});
+ window.claude={use:n=>n==='db'?window.__dbReady:Promise.resolve(null)};})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--night:#1e1233;--sky:#160b2b;--panel:#2b1b47;--panel2:#3b2862;--line:#54407f;--ink:#fbf3ff;--muted:#cdbbe9;--rose:#ff6f91;--gold:#ffd15c;--mint:#7fe3c4;--blue:#8fb8ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.08;margin:0}
+p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.g{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.small{font-size:14px}
+.card{background:var(--panel);border-radius:20px;padding:18px}
+.btn{min-height:44px;padding:10px 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-weight:800}
+.btn.pri{background:var(--rose);border-color:var(--rose);color:#2a0d1c}.btn.ghost{background:transparent}.btn.sm{padding:8px 14px;font-size:15px}.btn:disabled{opacity:.55;cursor:default}
+.ib{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;font-size:22px;font-weight:800;padding:0}.ib svg{width:22px;height:22px}
+.bar{height:12px;border-radius:99px;background:var(--panel2);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .6s}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;background:var(--sky)}
+.top h1{flex:1;font-size:clamp(22px,4.2vw,34px)}
+.top h1 small{display:block;font:600 13px/1.4 Nunito,sans-serif;color:var(--muted);margin-top:2px}
+.crest{flex:none;width:40px;height:40px}
+.mini{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-top:4px;padding-bottom:14px;background:var(--sky);font-weight:800}
+.mini span{display:inline-flex;align-items:center;gap:6px}.mini svg{width:20px;height:20px}.mini .rk{font-family:Cinzel,Georgia,serif;color:var(--gold)}
+.ib{position:relative}.dot{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#3a2600;font:800 13px/22px Nunito,sans-serif;padding:0 6px}
+.nag{background:var(--gold);color:#3a2600;font-weight:800;padding-top:10px;padding-bottom:10px}
+</style>
+<header class="top g">
+  <svg class="crest" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#ff6f91"/><rect x="7" y="10" width="26" height="21" rx="3" fill="#fbf3ff"/><path d="M13.5 10v21M20 10v21M26.5 10v21" stroke="#cdbbe9" stroke-width="1.2"/><path d="M11.5 10h4v11h-4ZM18 10h4v11h-4ZM24.5 10h4v11h-4Z" fill="#1e1233"/></svg>
+  <h1><span id="appName">Piano Quest</span><small id="sync">Loading your quest…</small></h1>
+  <button class="ib" data-act="mute" id="muteBtn" aria-label="Turn sound off"></button>
+  <button class="ib" data-act="parent" aria-label="Parent corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg><span class="dot" id="pDot" hidden></span></button>
+</header>
+<div class="nag g" id="clockNag" hidden>This device's date or time looks earlier than your last quest. Set it back to automatic to keep playing.</div>
+<button class="nag wnag g" id="wildNag" data-act="w-open" hidden>A wild monster is waiting! Tap to battle.</button>
+<div class="nag g" id="nag" hidden>Grown-up step: tap the key button and set a parent code, so rewards, badges and final boss battles need your okay.</div>
+<nav class="tabs" aria-label="Sections">
+ <button data-act="tab" data-v="quest" title="Quest (⌘1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14"/></svg>Quest</button>
+ <button data-act="tab" data-v="bingo" title="Bingo (⌘2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>Bingo</button>
+ <button data-act="tab" data-v="bosses" title="Bosses (⌘3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4h-4l-9 9 4 4 9-9ZM6 14l4 4M8 16l-4 4"/></svg>Bosses</button>
+ <button data-act="tab" data-v="badges" title="Badges (⌘4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6Z"/></svg>Badges</button>
+ <button data-act="tab" data-v="vault" title="Vault (⌘5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11a8 6 0 0 1 16 0v8H4Zm0 0h16M11 11v4h2v-4"/></svg>Vault</button>
+</nav>
+<div class="mini g" id="mini" hidden></div>
+
+<main>
+<section id="v-quest" class="view">
+<style>
+.hero{background:var(--sky);display:grid;gap:14px;padding-bottom:22px}
+.mapwrap{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mapwrap::-webkit-scrollbar{display:none}
+#map{display:block;width:100%;min-width:680px;height:auto}
+.hud{display:grid;gap:12px}
+@media(min-width:1000px){.hero{grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);align-items:center;padding-right:max(16px,4vw)}.hud{padding:0!important}}
+.rank .lvl{font-weight:700;color:var(--muted)}
+.rank h2{font-size:clamp(28px,4vw,40px);margin:4px 0 12px;color:var(--gold)}
+.rank .bar{height:16px}.rank p{margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--panel);border-radius:18px;padding:12px 8px;display:grid;justify-items:center;text-align:center;gap:2px}
+.stat svg{width:50px;height:50px}.stat b{font:800 26px/1.1 Nunito,sans-serif}.stat span{font-size:13px;color:var(--muted);line-height:1.25}
+#map .ln{font:700 20px Cinzel,Georgia,serif;fill:var(--ink);paint-order:stroke;stroke:#170c2c;stroke-width:6px;stroke-linejoin:round;text-anchor:middle}
+#map .lv{font:800 19px Nunito,sans-serif;fill:var(--gold);paint-order:stroke;stroke:#170c2c;stroke-width:5px;stroke-linejoin:round;text-anchor:middle}
+.art[data-art]>:not(image),#token[data-art] .vec,svg[data-art]>:not(image):not(#dNum){display:none}
+.lm .glow{transition:opacity .5s}.lm.locked .glow{opacity:0}.lm.locked .art{opacity:.42}.lm.locked .ln,.lm.locked .lv{fill:#a996cc}
+.seg{fill:none;stroke:#9a86c4;stroke-width:5;stroke-linecap:round;stroke-dasharray:1 12;opacity:.8}
+.prog{fill:none;stroke:var(--gold);stroke-width:7;stroke-linecap:round;stroke-dasharray:0 2000;transition:stroke-dasharray .9s}
+.bob{animation:bob 2.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}
+.tw{animation:tw 3.2s ease-in-out infinite}@keyframes tw{50%{opacity:.2}}
+</style>
+<div class="hero">
+<div class="mapwrap" id="mapwrap">
+<svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Quest map with seven realms on a road from Apprentice Cottage to Maestro Castle">
+<defs>
+  <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120a26"/><stop offset="1" stop-color="#3d2468"/></linearGradient>
+  <radialGradient id="gMoon"><stop offset="0" stop-color="#fff1cf" stop-opacity=".4"/><stop offset="1" stop-color="#fff1cf" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gLit"><stop offset="0" stop-color="#ffd15c" stop-opacity=".5"/><stop offset="1" stop-color="#ffd15c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gRiver" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#4b67c6"/><stop offset="1" stop-color="#7f9df0"/></linearGradient>
+  <symbol id="pine" viewBox="-20 -60 40 62"><path d="M0-58-18-10h36Z" fill="#2c7a63"/><path d="M0-58 18-10H0Z" fill="#1f5f4d"/><path d="M0-58-18-10" stroke="#5fb894" stroke-width="2"/><rect x="-3" y="-10" width="6" height="11" fill="#4a2f22"/></symbol>
+</defs>
+<rect width="1000" height="580" fill="url(#gSky)"/>
+<g id="stars" fill="#fff" opacity=".85"></g>
+<g stroke="#cdbbe9" stroke-opacity=".45" stroke-width="1.5" fill="#fff"><path d="M536 118 556 112 560 82 560 52 574 60 588 72" fill="none"/><circle cx="536" cy="118" r="3"/><circle cx="556" cy="112" r="3.5"/><circle cx="560" cy="82" r="2.2"/><circle cx="560" cy="52" r="3"/><circle cx="574" cy="60" r="2.2"/><circle cx="588" cy="72" r="2.8"/></g>
+<circle cx="120" cy="92" r="96" fill="url(#gMoon)"/><circle cx="120" cy="92" r="36" fill="#fff1cf"/><circle cx="106" cy="82" r="7" fill="#eedcb4"/><circle cx="132" cy="104" r="5" fill="#eedcb4"/><circle cx="128" cy="76" r="3" fill="#eedcb4"/>
+<path d="M0 300 70 236l60 34 85-74 85 66 90-48 80 54 90-68 90 58 85-78 85 56 85-68 95 58V580H0Z" fill="#3a2868"/>
+<path d="M215 196 300 262 255 240ZM560 200 650 258 600 236ZM735 180 820 236 770 214ZM905 168 1000 226 945 206Z" fill="#2e2058"/>
+<path d="M0 380c120-50 220-30 320-50 120-25 200 30 320 0 120-30 220-80 360-60V580H0Z" fill="#2e1d57"/>
+<path d="M0 470c150-40 300 0 450-30 150-30 310 0 550-40V580H0Z" fill="#251648"/>
+<path d="M540 580c30-80 100-130 64-208-19-42-4-72 36-102 50-38 60-60 100-74" fill="none" stroke="url(#gRiver)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
+<path d="M548 560c26-70 86-118 52-188-16-36 0-66 34-92" fill="none" stroke="#c4d4ff" stroke-width="3" stroke-dasharray="14 22" stroke-linecap="round" opacity=".5"/>
+<use href="#pine" x="22" y="412" width="30" height="46"/><use href="#pine" x="48" y="330" width="26" height="40"/><use href="#pine" x="318" y="452" width="30" height="46"/><use href="#pine" x="456" y="420" width="34" height="52"/><use href="#pine" x="496" y="300" width="24" height="38"/><use href="#pine" x="690" y="418" width="32" height="50"/><use href="#pine" x="830" y="384" width="30" height="46"/><use href="#pine" x="960" y="352" width="30" height="46"/><use href="#pine" x="270" y="286" width="22" height="34"/>
+
+<g id="mapArt"></g>
+<g id="trail">
+<path class="seg" d="M95 505C160 500 215 475 265 440"/><path class="seg" d="M265 440C300 400 150 370 175 320"/><path class="seg" d="M175 320C200 270 330 290 385 255"/><path class="seg" d="M385 255C450 215 540 300 600 345"/><path class="seg" d="M600 345C660 385 720 290 770 235"/><path class="seg" d="M770 235C820 190 860 200 905 150"/>
+<path class="prog" d="M95 505C160 500 215 475 265 440"/><path class="prog" d="M265 440C300 400 150 370 175 320"/><path class="prog" d="M175 320C200 270 330 290 385 255"/><path class="prog" d="M385 255C450 215 540 300 600 345"/><path class="prog" d="M600 345C660 385 720 290 770 235"/><path class="prog" d="M770 235C820 190 860 200 905 150"/>
+</g>
+
+<g class="lm" id="lm0" transform="translate(95 505)"><circle class="glow" cy="-36" r="70" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="52" ry="10" fill="#3a2766"/><rect x="22" y="-80" width="9" height="22" fill="#6d4b3a"/><rect x="-32" y="-50" width="64" height="46" fill="#d3a679"/><rect x="0" y="-50" width="32" height="46" fill="#a97f58"/><path d="M-42-48 0-84l42 36Z" fill="#c4527a"/><path d="M0-84l42 36H0Z" fill="#8f3558"/><path d="M-42-48 0-84" stroke="#ff9cbc" stroke-width="3" stroke-linecap="round"/><rect x="-22" y="-34" width="14" height="30" rx="2" fill="#5a3826"/><rect x="8" y="-40" width="14" height="12" rx="2" fill="#ffd15c"/></g>
+<text class="ln" x="-65" y="44" style="text-anchor:start">Musical Apprentice</text><text class="lv" x="-65" y="64" style="text-anchor:start">0 XP</text></g>
+
+<g class="lm" id="lm1" transform="translate(265 440)"><circle class="glow" cy="-36" r="70" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="54" ry="10" fill="#3a2766"/><use href="#pine" x="-52" y="-66" width="40" height="62"/><use href="#pine" x="12" y="-62" width="38" height="58"/><use href="#pine" x="-24" y="-86" width="50" height="80"/><ellipse cx="30" cy="-70" rx="5" ry="4" fill="#ffd15c"/><path d="M34-70v-16q8 3 9 10-3-4-7-5" fill="none" stroke="#ffd15c" stroke-width="2.5" stroke-linecap="round"/></g>
+<text class="ln" y="44">Melody Explorer</text><text class="lv" y="64">300 XP</text></g>
+
+<g class="lm" id="lm2" transform="translate(175 320)"><circle class="glow" cy="-36" r="70" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="58" ry="10" fill="#3a2766"/><path d="M0-60v-22" stroke="#f3e2c7" stroke-width="3"/><path d="M0-82l20 6-20 6Z" fill="#ff6f91"/><path d="M-34-6 0-62l34 56Z" fill="#e0955a"/><path d="M0-62l34 56H0Z" fill="#b8703c"/><path d="M-34-6 0-62" stroke="#ffc08a" stroke-width="3" stroke-linecap="round"/><path d="M-9-6 0-30l9 24Z" fill="#3a1f2c"/><rect x="30" y="-22" width="24" height="18" rx="3" fill="#c24d6c"/><ellipse cx="42" cy="-22" rx="12" ry="4" fill="#f3e2c7"/><path d="M30-18l24 10M54-18 30-8" stroke="#ffd15c" stroke-width="1.5"/></g>
+<text class="ln" y="44">Rhythm Ranger</text><text class="lv" y="64">900 XP</text></g>
+
+<g class="lm" id="lm3" transform="translate(385 255)"><circle class="glow" cy="-60" r="80" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="46" ry="9" fill="#3a2766"/><rect x="-18" y="-96" width="36" height="92" fill="#9c88cf"/><rect x="0" y="-96" width="18" height="92" fill="#7561aa"/><path d="M-18-96v92" stroke="#c9b8f2" stroke-width="3"/><path d="M-27-94 0-146l27 52Z" fill="#4a6fd0"/><path d="M0-146l27 52H0Z" fill="#34519f"/><path d="M0-164l3.5 8 8.5.7-6.5 5.5 2 8.3L0-146l-7.5 4.5 2-8.3-6.5-5.5 8.5-.7Z" fill="#ffd15c"/><rect x="-7" y="-78" width="14" height="18" rx="7" fill="#ffd15c"/><rect x="-7" y="-46" width="14" height="18" rx="7" fill="#ffd15c"/><path d="M-8-4v-12a8 8 0 0 1 16 0v12Z" fill="#3a1f2c"/></g>
+<text class="ln" y="44">Harmony Wizard</text><text class="lv" y="64">2,000 XP</text></g>
+
+<g class="lm" id="lm4" transform="translate(600 345)"><circle class="glow" cy="-30" r="80" fill="url(#gLit)"/>
+<g class="art"><path d="M-66-24H66V0H52A52 26 0 0 0-52 0h-14Z" fill="#8f7bc4"/><path d="M0-24h66V0H52A52 26 0 0 0 0-26Z" fill="#6f5ca6"/><rect x="-64" y="-40" width="128" height="16" rx="2" fill="#fbf3ff"/><path d="M-48-40v16M-32-40v16M-16-40v16M0-40v16M16-40v16M32-40v16M48-40v16" stroke="#cdbbe9" stroke-width="1.5"/><path d="M-52-40h8v10h-8ZM-36-40h8v10h-8ZM-4-40h8v10h-8ZM12-40h8v10h-8ZM28-40h8v10h-8Z" fill="#1e1233"/><path d="M-66-40H66" stroke="#ffd15c" stroke-width="3"/></g>
+<text class="ln" y="44">Keyboard Knight</text><text class="lv" y="64">3,800 XP</text></g>
+
+<g class="lm" id="lm5" transform="translate(770 235)"><circle class="glow" cy="-56" r="80" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="60" ry="10" fill="#3a2766"/><path d="M-60-4-8-100 56-4Z" fill="#8a7bc8"/><path d="M-8-100 56-4H4Z" fill="#62539c"/><path d="M-60-4-8-100" stroke="#c9b8f2" stroke-width="3" stroke-linecap="round"/><path d="M-26-66-8-100l20 30-10-6-10 12-8-8Z" fill="#f4eeff"/><path d="M-2-96 6-130l8 34-8 12Z" fill="#b6f6ff"/><path d="M6-130l8 34-8 12Z" fill="#6fd0ea"/><path d="M-24-70-17-94l7 24-7 8Z" fill="#b6f6ff"/><path d="M-17-94l7 24-7 8Z" fill="#6fd0ea"/><path d="M14-60l6-20 6 20-6 6Z" fill="#b6f6ff"/><path d="M20-80l6 20-6 6Z" fill="#6fd0ea"/></g>
+<text class="ln" y="44">Virtuoso</text><text class="lv" y="64">6,500 XP</text></g>
+
+<g class="lm" id="lm6" transform="translate(905 150)"><circle class="glow" cy="-50" r="90" fill="url(#gLit)"/>
+<g class="art"><ellipse cy="-2" rx="66" ry="10" fill="#3a2766"/><rect x="-56" y="-72" width="24" height="68" fill="#ddd2f7"/><rect x="32" y="-72" width="24" height="68" fill="#b5a6de"/><rect x="-36" y="-50" width="72" height="46" fill="#ddd2f7"/><rect x="0" y="-50" width="36" height="46" fill="#b5a6de"/><rect x="-14" y="-98" width="28" height="94" fill="#ddd2f7"/><rect x="0" y="-98" width="14" height="94" fill="#b5a6de"/><path d="M-60-70-44-102l16 32Z" fill="#ff6f91"/><path d="M28-70l16-32 16 32Z" fill="#d94f74"/><path d="M-18-96 0-134l18 38Z" fill="#ff6f91"/><path d="M0-134l18 38H0Z" fill="#d94f74"/><path d="M0-134v-12" stroke="#fbf3ff" stroke-width="2.5"/><path d="M0-146l16 5-16 5Z" fill="#ffd15c"/><path d="M-10-4v-16a10 10 0 0 1 20 0v16Z" fill="#2b1b47"/><rect x="-5" y="-80" width="10" height="14" rx="5" fill="#ffd15c"/><rect x="-49" y="-56" width="10" height="12" rx="5" fill="#ffd15c"/><rect x="39" y="-56" width="10" height="12" rx="5" fill="#ffd15c"/><path d="M-36-50h36M-56-72h24M-14-98h14" stroke="#fff" stroke-opacity=".7" stroke-width="2"/></g>
+<text class="ln" y="44">Grand Maestro</text><text class="lv" y="64">10,000 XP</text></g>
+
+<g id="token" transform="translate(95 505)"><g class="bob"><circle r="24" fill="#ff6f91" opacity=".28"/><circle class="vec" r="15" fill="#ff6f91" stroke="#fbf3ff" stroke-width="3"/><text class="vec" id="tokInit" y="6" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="800" font-size="17" fill="#fbf3ff">★</text></g></g>
+</svg>
+</div>
+
+<div class="hud g">
+  <div class="rank card">
+    <p class="lvl">Rank <span id="rNum">1</span> of 7 · Level <span id="lvNum">1</span> · <span id="totXP">0</span> XP</p>
+    <h2><span id="rName">Musical Apprentice</span><span id="rStar"></span></h2>
+    <div class="bar"><i id="xpBar"></i></div>
+    <p id="xpNext">150 XP to level 2</p>
+    <p class="muted small">XP never goes down. Missed days are okay.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#3b2862" stroke-width="8"/><circle id="ring" cx="32" cy="32" r="26" fill="none" stroke="#ffd15c" stroke-width="8" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" transform="rotate(-90 32 32)" style="transition:stroke-dashoffset .6s"/><path d="M32 21l3.2 7.2 7.8.6-6 5 1.9 7.6L32 37.3l-6.9 4.1 1.9-7.6-6-5 7.8-.6Z" fill="#ffd15c"/></svg><b id="todayXP">0</b><span>of <span class="goalTxt">50</span> XP today</span></div>
+    <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd15c"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="#e0a92a" stroke-width="1.4"/><ellipse cx="10.4" cy="15" rx="2.4" ry="1.9" fill="#8a5a00"/><path d="M12.6 15V7.4q3 1 3.4 3.6" fill="none" stroke="#8a5a00" stroke-width="1.5" stroke-linecap="round"/></svg><b id="coins">0</b><span>music coins</span></div>
+    <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-9Z" fill="#ff6f91"/><path d="M12 12c2 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 3-5Z" fill="#ffd15c"/></svg><b id="streak">0</b><span id="streakTxt">week streak</span></div>
+  </div>
+</div>
+</div>
+
+<style>
+.qgrid{display:grid;gap:22px;padding-top:24px}
+@media(min-width:900px){.qgrid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.col{display:grid;gap:16px;align-content:start}
+.sh{font-size:clamp(24px,3.4vw,32px);margin-top:6px}
+.th{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.th h2{font-size:24px}
+.seg2{display:flex;background:var(--night);border-radius:12px;padding:3px}
+.seg2 button{border:0;background:transparent;border-radius:10px;padding:8px 12px;min-height:40px;font-weight:700;font-size:14px;color:var(--muted)}
+.seg2 button[aria-pressed=true]{background:var(--panel2);color:var(--ink)}
+.tbig{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:16px 0 12px}
+.ph{font:700 22px Cinzel,Georgia,serif;color:var(--gold)}
+.clock{font:800 clamp(44px,9vw,64px)/1 Nunito,sans-serif;font-variant-numeric:tabular-nums}
+.tbar{display:flex;gap:4px}.tbar div{display:grid;gap:4px}
+.tbar b{display:block;height:12px;border-radius:6px;background:var(--panel2);overflow:hidden}.tbar i{display:block;height:100%}
+.tbar span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.quests{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.qb{position:relative;text-align:left;min-height:92px;border-radius:16px;border:1px solid var(--line);background:var(--panel);padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;transition:transform .12s,background .2s}
+.qb:active{transform:scale(.96);background:var(--panel2)}
+.qn{font-weight:700;line-height:1.25}
+.qx{align-self:flex-start;background:var(--gold);color:#3a2600;font-weight:800;font-size:14px;border-radius:99px;padding:2px 10px}
+.qc{position:absolute;right:10px;bottom:13px;font-size:13px;color:var(--mint);font-weight:800}
+.qb.max{opacity:.5}.qb.max .qc{color:var(--muted)}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.log li{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:12px;padding:4px 4px 4px 14px;min-height:48px}
+.log .lt{flex:1}.log .lxp{color:var(--gold);font-weight:800;white-space:nowrap}
+.rm{flex:none;width:40px;height:40px;border-radius:10px;border:0;background:transparent;color:var(--muted);font-size:22px}
+.log li.empty,.empty{color:var(--muted);background:transparent;padding:10px 0}
+.drow{display:flex;gap:16px;align-items:center;margin-top:12px}
+.d20{flex:none;width:104px;height:104px;border:0;background:none;padding:0;border-radius:20px}.d20 svg{width:100%;height:100%;display:block}
+.d20.spin svg{animation:spin .9s cubic-bezier(.2,.7,.3,1)}@keyframes spin{to{transform:rotate(720deg)}}
+#dOut{flex:1}.dk{font:700 20px Cinzel,Georgia,serif;color:var(--gold)}.dc{margin:4px 0 10px;font-weight:700}.done{color:var(--mint);font-weight:800}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 10px}
+.day{display:grid;justify-items:center;gap:2px;font-size:13px;color:var(--muted)}
+.dbar{width:100%;max-width:34px;height:84px;border-radius:10px;background:var(--panel2);display:flex;align-items:flex-end;overflow:hidden}
+.dbar i{display:block;width:100%;background:var(--gold);transition:height .5s}
+.day b{color:var(--ink);font-size:14px;min-height:21px}.day.now>span:first-of-type{color:var(--ink);font-weight:800}.day.fut{opacity:.5}
+.dic{height:20px}.dic svg{width:20px;height:20px}
+.season h2{font-size:28px;margin:4px 0 8px}
+.sprog{display:flex;align-items:center;gap:10px;margin:14px 0 6px}.sprog .bar{flex:1;height:14px}.sprog .bar i{background:var(--mint)}
+</style>
+<div class="qgrid g">
+ <div class="col">
+  <article class="card">
+   <div class="th"><h2>Practice quest timer</h2><div class="seg2" role="group" aria-label="Timer length"><button data-act="plan" data-p="full" aria-pressed="true">30 min</button><button data-act="plan" data-p="short" aria-pressed="false">Theater day · 15</button></div></div>
+   <div class="tbig"><div><p class="ph" id="tPhase">Warm-up quest</p><p class="muted" id="tDesc">Scales, technique or finger exercises</p></div><div class="clock" id="tClock">5:00</div></div>
+   <div class="tbar" id="tBar"></div>
+   <div class="row"><button class="btn pri" data-act="t-go" id="tGo">Start quest</button><button class="btn" data-act="t-skip">Next phase</button><button class="btn ghost" data-act="t-stop">Reset</button></div>
+  </article>
+  <h2 class="sh">Log a quest</h2>
+  <p class="muted">Finished something? Tap it to earn XP. Today's goal is <b class="goalTxt">50</b> XP, and you choose how to get there.</p>
+  <div class="quests" id="quests"></div>
+  <p class="muted small" id="capTxt"></p>
+  <h2 class="sh">Today's log</h2>
+  <ul class="log" id="logList"></ul>
+ </div>
+ <div class="col">
+  <article class="card">
+   <h2 class="sh" style="margin:0">Side quest roll</h2>
+   <p class="muted">Roll the d20 once a day for a surprise challenge. A natural 20 is a critical hit worth double XP.</p>
+   <div class="drow">
+    <button class="d20" data-act="roll" id="d20" aria-label="Roll the d20"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 90 27v46L50 96 10 73V27Z" fill="#ff6f91"/><path d="M50 4 90 27v46L50 96Z" fill="#000" opacity=".14"/><path d="M50 22 76 66H24Z" fill="#ff8fab"/><g fill="none" stroke="#2a0d1c" stroke-opacity=".45" stroke-width="2" stroke-linejoin="round"><path d="M50 4 90 27v46L50 96 10 73V27Z"/><path d="M50 22 76 66H24ZM50 4v18M10 27l40-5 40 5M10 27l14 39M90 27 76 66M10 73l14-7M90 73l-14-7M24 66l26 30 26-30"/></g><text id="dNum" x="50" y="58" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="21" fill="#2a0d1c">20</text></svg></button>
+    <div id="dOut"><p class="muted">Tap the die to roll today's side quest.</p></div>
+   </div>
+  </article>
+  <article class="card">
+   <div class="th"><h2>This week</h2><button class="btn sm" data-act="theater" id="thBtn">Mark today a theater day</button></div>
+   <div class="days" id="days"></div>
+   <p id="weekSum"></p>
+   <p class="muted small">Practice 4 days a week to keep your week streak going. Theater days count. A star means you hit the daily goal.</p>
+  </article>
+  <article class="card season">
+   <p class="muted" id="sMonth">This month</p>
+   <h2 id="sTitle">Monthly challenge</h2>
+   <p id="sText"></p>
+   <div class="sprog"><button class="ib" data-act="m-" aria-label="Count one less">−</button><div class="bar"><i id="sBar"></i></div><button class="ib" data-act="m+" aria-label="Count one more">+</button></div>
+   <p class="muted" id="sCount"></p>
+  </article>
+ </div>
+</div>
+</section>
+
+<style>
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;padding-top:26px;margin-bottom:10px}.vh h2{font-size:clamp(32px,5vw,46px)}
+.bingo{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:18px 0;max-width:760px}
+.bl{text-align:center;font:800 clamp(22px,4vw,30px) Cinzel,Georgia,serif;color:var(--gold)}
+.bq{min-height:80px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:13px;line-height:1.2;font-weight:700;letter-spacing:-.01em;padding:6px 2px;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;transition:background .2s,transform .12s}
+.bq:active{transform:scale(.95)}
+.bq.on{background:var(--mint);border-color:var(--mint);color:#0d3328}
+.bq.hint{box-shadow:inset 0 0 0 2px var(--gold);background:#3b2862}
+.bq.free{background:var(--gold);border-color:var(--gold);color:#3a2600;font-family:Cinzel,Georgia,serif;cursor:default}
+@media(max-width:520px){.bingo{gap:4px;margin-left:-8px;margin-right:-8px}}
+.bstats{display:flex;gap:32px}.bstats div{display:grid}.bstats b{font:800 38px/1 Nunito,sans-serif}.bstats span{color:var(--muted);font-size:14px}
+</style>
+<section id="v-bingo" class="view g" hidden>
+ <div class="vh"><h2>Piano bingo</h2><p class="muted" id="bWeek">New board every Monday</p></div>
+ <p>Tap a square when you complete it, up to 4 a day. Each bingo line earns 50 XP (up to 4 lines a week), and a full blackout board earns 100 more. Glowing squares are your closest bingo.</p>
+ <div class="bingo" id="bingo"></div>
+ <p class="muted small" id="bToday" style="margin:-6px 0 14px"></p>
+ <div class="bstats"><div><b id="bSq">1</b><span>of 25 squares</span></div><div><b id="bLines">0</b><span>bingos this week</span></div></div>
+</section>
+
+<style>
+.addf{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.addf input,.mbox input,.frow input{flex:1 1 200px;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--night);padding:10px 14px;font-size:16px}
+.bosses{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.bh{display:flex;gap:14px;align-items:center}.bh svg{width:108px;flex:none}.bh h3{font-size:24px;margin:2px 0 8px}
+.hp{display:flex;gap:4px}.hp i{width:22px;height:10px;border-radius:4px;background:var(--panel2)}.hp i.on{background:var(--rose)}
+.stages{list-style:none;padding:0;margin:14px 0 10px;display:grid;gap:2px}
+.chk{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:6px 4px;min-height:44px;border-radius:10px;font-weight:600}
+.chk .box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center}
+.chk.on .box{background:var(--mint);border-color:var(--mint);color:#0d3328}.chk.on .st{color:var(--muted);text-decoration:line-through}
+.boss.dead{box-shadow:inset 0 0 0 2px var(--gold)}
+</style>
+<section id="v-bosses" class="view g" hidden>
+ <div class="vh"><h2>Boss battles</h2></div>
+ <p>Turn each big piece into a boss and beat it in six stages, one stage every other day. A parent or teacher judges the final battle, and a win is worth 150 XP.</p>
+ <form id="bossForm" class="addf"><label for="bossName" class="sr">Piece name</label><input id="bossName" maxlength="60" placeholder="Name of a piece you're learning" autocomplete="off"><button class="btn pri" type="submit">Summon boss</button></form>
+ <div id="bosses" class="bosses"></div>
+ <h2 class="sh" style="margin-top:30px">Wild monster journal</h2>
+ <p class="muted" style="margin:6px 0 14px">Wild monsters can jump out when you log a quest, up to twice a day. Beat them to fill your journal. Golden ones are rare!</p>
+ <div class="journal" id="journal"></div>
+</section>
+
+<style>
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
+.bd{display:grid;justify-items:center;align-content:start;text-align:center;gap:4px;padding:16px 10px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+.bd svg{width:84px;height:88px}.bd b{font:700 17px Cinzel,Georgia,serif}.bd span{font-size:14px;color:var(--muted);line-height:1.3}
+.bd em{font-style:normal;font-weight:800;font-size:13px;color:var(--gold);margin-top:4px}
+.bd.on{border-color:var(--gold);background:var(--panel2)}
+.mcrest svg{width:110px;display:block;margin:0 auto 4px}
+</style>
+<section id="v-badges" class="view g" hidden>
+ <div class="vh"><h2>Achievement badges</h2><p class="muted" id="bdCount"></p></div>
+ <p>Badges are yours to keep. Tap one once you've earned it, then show a parent to approve your 50 XP.</p>
+ <div class="badges" id="badges"></div>
+</section>
+
+<style>
+.vhero{display:flex;gap:18px;align-items:center;padding-top:26px}.vhero svg{width:88px;height:88px;flex:none}
+.vhero b{display:block;font:800 clamp(48px,9vw,72px)/1 Nunito,sans-serif;color:var(--gold)}
+.prize{margin-top:20px;display:grid;gap:10px;box-shadow:inset 0 0 0 2px var(--gold);max-width:640px}.prize h2{font-size:26px}
+.pz{font:700 22px Cinzel,Georgia,serif;color:var(--gold)}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.si{background:var(--panel);border-radius:18px;padding:14px;display:grid;gap:10px;align-content:space-between}
+.sp{display:flex;align-items:center;gap:6px;font-weight:800;font-size:20px;color:var(--gold)}.sp svg{width:24px;height:24px}
+.si p{font-weight:700;line-height:1.3}.si .btn{width:100%}
+.tickets{list-style:none;padding:0;margin:12px 0 24px;display:grid;gap:8px;max-width:640px}
+.tickets li{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel);border-radius:14px;padding:12px 14px}
+.tickets em{font-style:normal;font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:var(--panel2);white-space:nowrap}
+.tickets .pending em{background:var(--gold);color:#3a2600}.tickets .given em{background:var(--mint);color:#0d3328}
+.tickets li.empty{background:transparent;padding:6px 0;color:var(--muted)}
+</style>
+<section id="v-vault" class="view g" hidden>
+ <div class="vhero"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd15c"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="#e0a92a" stroke-width="1.4"/><ellipse cx="10.4" cy="15" rx="2.4" ry="1.9" fill="#8a5a00"/><path d="M12.6 15V7.4q3 1 3.4 3.6" fill="none" stroke="#8a5a00" stroke-width="1.5" stroke-linecap="round"/></svg><div><b id="vCoins">0</b><p>music coins to spend</p></div></div>
+ <p class="muted" style="margin-top:10px;max-width:640px">You earn 1 coin for every 20 XP. Spending coins never lowers your rank, and coins roll over so you can save up for something big.</p>
+ <article class="card prize"><h2>Grand Maestro prize</h2><div id="prize"></div></article>
+ <h2 class="sh" style="margin-top:26px">Treasure vault</h2>
+ <div class="shop" id="shop"></div>
+ <h2 class="sh" style="margin-top:26px">Your treasure tickets</h2>
+ <ul class="tickets" id="tickets"></ul>
+ <button class="btn ghost" data-act="parent">Parent corner</button>
+</section>
+</main>
+
+<style>
+.bh h3,.tickets span,.pz,.log .lt,.plist span,#mBody,#cSub,#cTitle,.si p,.mini .rk{overflow-wrap:anywhere}
+.chk.wait .box{border-color:var(--gold);color:var(--gold);font-weight:800}.bd.pend{border:2px dashed var(--gold)}
+.plist.act{max-height:340px;overflow:auto}.fl{display:grid;gap:4px;font-size:14px;font-weight:700;flex:1 1 120px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:#140a27;border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
+.tabs button{display:grid;justify-items:center;gap:2px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:800;min-height:56px;border-radius:12px;padding:6px 0}
+.tabs svg{width:24px;height:24px}.tabs [aria-current=page]{color:var(--gold);background:var(--panel)}
+/* touch: no tap delay, no long-press callouts or text selection on controls and art */
+html{-webkit-tap-highlight-color:transparent}body{-webkit-touch-callout:none;overscroll-behavior-y:none}
+button,.qb,.bq,.bd,.chk{touch-action:manipulation;-webkit-user-select:none;user-select:none}svg,image,img{-webkit-user-drag:none;-webkit-user-select:none;user-select:none}
+.btn,.ib{transition:transform .12s}.btn:active,.ib:active,.bd:active,.chk:active{transform:scale(.96)}
+.top{padding-top:max(12px,env(safe-area-inset-top,0px))}
+@media (hover:hover) and (pointer:fine){.qb:hover,.bd:hover,.bq:not(.on):not(.free):hover{background:var(--panel2)}.btn:hover,.ib:hover{border-color:var(--gold)}}
+/* iPad: floating tab bar under the header, roomier layouts, sheet-style dialogs */
+@media (min-width:744px){
+ body{font-size:17px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+ .tabs{position:sticky;top:max(10px,env(safe-area-inset-top,0px));left:auto;right:auto;bottom:auto;z-index:25;display:flex;width:max-content;max-width:calc(100% - 32px);margin:8px auto 10px;gap:4px;padding:6px;border:1px solid var(--line);border-radius:999px;background:rgba(22,11,43,.88);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+ .tabs button{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;font-size:16px}.tabs svg{width:22px;height:22px}
+ .tabs [aria-current=page]{background:var(--gold);color:#3a2600}
+ .mini{justify-content:center}
+ .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+ .qgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.quests{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}
+ .clock{font-size:72px}
+ .bingo{gap:8px;max-width:880px}.bq{min-height:104px;font-size:15px;padding:8px 6px;border-radius:16px}.bl{font-size:34px}
+ .badges{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}.bd svg{width:112px;height:117px}.bd b{font-size:18px}
+ .bosses{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}.bh svg{width:132px}
+ .shop{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+ .mbox{border-radius:28px;padding:28px;width:min(100%,520px);animation:sheet .32s cubic-bezier(.2,.9,.3,1)}.mbox.wide{width:min(100%,700px)}
+}
+@media (min-width:744px) and (max-width:999px){.hud{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:stretch}.stats{align-content:stretch}}
+@keyframes sheet{from{transform:translateY(28px);opacity:0}}
+.ov{position:fixed;inset:0;z-index:40;background:rgba(10,5,20,.75);display:grid;place-items:center;padding:16px;overflow-y:auto}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;width:min(100%,440px);display:grid;gap:12px}
+.mbox.wide{width:min(100%,640px);max-height:calc(100vh - 32px);overflow:auto;align-content:start}
+.mbox h2{font-size:26px}.mbox h3{font-size:19px;margin-top:12px}.mbox label{font-weight:700;font-size:15px}
+.mact{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.frow{display:flex;flex-wrap:wrap;gap:8px}.frow input[type=number]{flex:0 1 110px}
+.plist{list-style:none;padding:0;margin:0;display:grid;gap:8px}.plist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--night);border-radius:12px;padding:10px}.plist li span{flex:1 1 200px}.plist em{display:block;font-style:normal;font-size:13px;color:var(--muted)}
+.err{color:var(--rose);min-height:1.3em;font-weight:700}
+.cbox{background:var(--panel2);box-shadow:inset 0 0 0 2px var(--gold);border-radius:26px;padding:28px 22px;width:min(100%,420px);text-align:center;display:grid;gap:8px;justify-items:center;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+#cArt svg{width:170px;height:auto;max-height:180px;display:block}.cbox h2{font-size:clamp(28px,6vw,38px);color:var(--gold)}.cbox .btn{margin-top:10px;min-width:160px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:#140a27;border:1px solid var(--gold);border-radius:16px;padding:10px 16px;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);font-weight:700;box-shadow:0 8px 30px #0009}
+.toast .btn{flex:none;margin:-4px -8px -4px 0}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.cf{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;animation:fall 2s linear forwards}@keyframes fall{to{transform:translate(var(--dx),105vh) rotate(var(--r))}}
+.fxp{position:absolute;transform:translate(-50%,0);font:800 22px Nunito,sans-serif;color:var(--gold);text-shadow:0 2px 0 #3a2600;animation:rise 1.1s ease-out forwards}@keyframes rise{to{transform:translate(-50%,-64px);opacity:0}}
+</style>
+
+<div class="ov" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle"></h2><div id="mBody"></div><div class="mact" id="mActions"></div></div></div>
+<div class="ov" id="parentOv" hidden><div class="mbox wide" role="dialog" aria-modal="true" aria-labelledby="pTitle"><div class="th"><h2 id="pTitle">Parent corner</h2><button class="ib" data-act="pp-close" aria-label="Close parent corner">×</button></div><div id="pBody"></div></div></div>
+<style>
+.wnag{display:block;width:100%;border:0;text-align:left;background:var(--rose);color:#2a0d1c;font:inherit;font-weight:800;cursor:pointer}
+.ov.wild{background:rgba(8,3,18,.84)}
+.wild.flash::after{content:'';position:fixed;inset:0;background:#fff;pointer-events:none;animation:wflash .5s ease-out forwards}
+@keyframes wflash{from{opacity:.9}to{opacity:0}}
+.wbox{position:relative;background:var(--panel2);border-radius:26px;padding:26px 22px 22px;width:min(100%,460px);display:grid;gap:10px;justify-items:center;text-align:center;box-shadow:inset 0 0 0 2px var(--wc),0 0 70px -12px var(--wc);animation:wildIn .5s cubic-bezier(.2,1.5,.4,1)}
+.wild{--wc:var(--mint)}.wild[data-r=rare]{--wc:#8fb8ff}.wild[data-r=epic]{--wc:var(--gold)}
+@keyframes wildIn{from{transform:scale(.5) rotate(-6deg);opacity:0}}
+.wtag{font-weight:800;font-size:14px;color:var(--wc);background:rgba(0,0,0,.28);padding:6px 14px;border-radius:99px}
+.wmon{width:min(240px,62vw);border-radius:50%}.wmon svg{width:100%;height:auto;display:block}
+.wild[data-r=epic] .wmon{background:radial-gradient(closest-side,rgba(255,209,92,.5),transparent)}.wild[data-r=rare] .wmon{background:radial-gradient(closest-side,rgba(143,184,255,.35),transparent)}
+.wmon.hit{animation:whit .35s}@keyframes whit{20%{transform:translateX(-12px) rotate(-4deg)}50%{transform:translateX(10px) rotate(3deg)}80%{transform:translateX(-5px)}}
+.wbox h2{font-size:clamp(24px,5vw,32px);color:var(--wc)}#wText{overflow-wrap:anywhere}
+.whp{display:flex;gap:6px;min-height:12px}.whp i{width:34px;height:12px;border-radius:6px;background:rgba(255,255,255,.12)}.whp i.on{background:var(--rose)}
+#wTimeWrap{width:100%}#wTimeWrap .bar i{background:var(--wc);transition:width .5s linear}
+.wact .big{min-width:150px;font-size:20px;min-height:56px}.wx{position:absolute;top:12px;right:12px}
+.journal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.jc{background:var(--panel);border-radius:18px;padding:12px;display:grid;justify-items:center;align-content:start;text-align:center;gap:4px}.jc svg{width:110px;height:auto}
+.jc b{font:700 16px Cinzel,Georgia,serif}.jc span{font-size:14px;color:var(--muted)}.jc em{font-style:normal;font-size:13px;font-weight:800;color:var(--gold)}.jc.lock svg{opacity:.4}
+@media (min-width:744px){.journal{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.jc svg{width:132px}.wbox{width:min(100%,520px);padding:32px 28px 26px}}
+</style>
+<div class="ov wild" id="wild" hidden><div class="wbox" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+ <button class="ib wx" data-act="w-hide" aria-label="Hide for now">×</button>
+ <p class="wtag" id="wTag">Wild encounter</p><div class="wmon" id="wMon"></div><h2 id="wTitle"></h2><p id="wText"></p>
+ <div class="whp" id="wHp" aria-hidden="true"></div>
+ <div id="wTimeWrap" hidden><div class="bar"><i id="wTime"></i></div><p class="muted small" id="wClock"></p></div>
+ <p class="muted small" id="wJournal"></p>
+ <div class="mact wact" id="wAct"></div></div></div>
+<div class="ov" id="celeb" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div id="cArt"></div><p class="muted" id="cKick"></p><h2 id="cTitle"></h2><p id="cSub"></p><button class="btn pri" data-act="c-close">Onward!</button></div></div>
+<style>
+.qr{width:180px;max-width:60vw;margin-top:10px;background:#fff;border-radius:12px;padding:6px}.qr:empty{display:none}.qr svg{display:block;width:100%;height:auto}
+#setup{position:fixed;inset:0;z-index:70;background:var(--sky);overflow-y:auto;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px))}
+.sbox{width:min(100%,480px);display:grid;gap:14px;justify-items:start}.sbox img{width:88px;height:88px}
+.sbox h2{font-size:clamp(32px,7vw,44px);color:var(--gold)}.sbox input{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--night);padding:10px 14px;font-size:18px}
+.sbox ol{margin:0;padding-left:22px;display:grid;gap:6px}.sbox .btn{min-height:52px;font-size:18px}
+</style>
+<div id="setup" hidden><div class="sbox">
+ <img src="art/crest.png" alt="">
+ <h2>Piano Quest</h2>
+ <div id="suStep1" style="display:grid;gap:14px;width:100%">
+  <p>Set up the game for your family. Do this once, on a parent's phone.</p>
+  <label for="suName"><b>Player's first name</b></label><input id="suName" maxlength="20" autocomplete="off" placeholder="First name">
+  <button class="btn pri" id="suCreate">Create our game</button>
+  <p class="err" id="suErr"></p>
+  <p class="muted small">Already set up on another device? Open your family link on this one instead. A parent can find it in the Parent corner.</p>
+ </div>
+ <div id="suStep2" hidden style="display:grid;gap:14px;width:100%">
+  <p><b>Your game is ready.</b> This is your family link. Anyone with it can open the game, so keep it in the family.</p>
+  <div class="frow"><input id="suLink" readonly aria-label="Family link"><button class="btn" id="suCopy">Copy</button></div>
+  <div class="qr" id="suQR"></div>
+  <ol><li>Scan the code with her iPad's camera, or send her the link.</li><li>On her iPad, tap Share, then Add to Home Screen.</li><li>Do the same on your phone so you can approve rewards and send monsters.</li></ol>
+  <button class="btn pri" id="suGo">Start playing</button>
+ </div>
+</div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="fx" aria-hidden="true"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('en-US');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const dkey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDays=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const monday=(d=new Date())=>addDays(d,-((d.getDay()+6)%7));
+const wkey=()=>dkey(monday());
+const mkey=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const shortD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+
+const RANKS=[{n:'Musical Apprentice',x:0},{n:'Melody Explorer',x:300},{n:'Rhythm Ranger',x:900},{n:'Harmony Wizard',x:2000},{n:'Keyboard Knight',x:3800},{n:'Virtuoso',x:6500},{n:'Grand Maestro',x:10000}];
+const REALMS=['Apprentice Cottage','Melody Woods','Ranger Camp',"the Wizard's Tower",'Keyboard Bridge','Crystal Peak','Maestro Castle'];
+const QUESTS=[
+ {id:'warm',n:'Complete a warm-up',x:5},{id:'scales',n:'Practice scales and arpeggios',x:10},{id:'measures',n:'Master four difficult measures',x:15},
+ {id:'hands',n:'Play a hard section hands separately',x:10},{id:'sight',n:'Sight-read a new piece',x:15},{id:'metro',n:'Practice with a metronome',x:10},
+ {id:'express',n:'Work on dynamics and expression',x:10},{id:'record',n:'Record and review your playing',x:20},{id:'memory',n:'Play a memorized section',x:20},
+ {id:'teacher',n:'Complete a teacher-assigned goal',x:20},{id:'fun',n:'Play something just for fun',x:10},{id:'compose',n:'Compose a short melody',x:20}];
+const QMAX={warm:1,scales:2,measures:3,hands:2,sight:3,metro:2,express:2,record:2,memory:2,teacher:2,fun:2,compose:2};
+const STAGES=['Decode the notes and rhythms','Conquer the difficult measures','Connect all the sections','Reach the target tempo','Add dynamics and expression','Final battle: a polished performance, judged by a parent or teacher'];
+const BADGES=[
+ {id:'tempo',n:'Tempo Titan',d:"Reach a piece's target tempo",g:'bolt'},
+ {id:'memory',n:'Memory Master',d:'Memorize an entire piece',g:'key'},
+ {id:'detective',n:'Music Detective',d:'Identify the patterns in a new piece',g:'glass'},
+ {id:'drama',n:'Drama Queen',d:'Master expressive playing',g:'mask'},
+ {id:'composer',n:'Composer',d:'Write an original piece',g:'quill'},
+ {id:'comeback',n:'Comeback Queen',d:'Relearn a previously mastered piece and bring it back to performance-ready quality',g:'crown'},
+ {id:'repertoire',n:'Repertoire Royalty',d:'Keep 5 pieces performance-ready',g:'star'},
+ {id:'recording',n:'Recording Artist',d:'Record 5 polished pieces',g:'mic'},
+ {id:'explorer',n:'Musical Explorer',d:'Learn pieces from 4 different genres',g:'compass'}];
+const DEFAULT_SHOP=[
+ {id:'s1',n:'Choose the family movie or game',c:10},{id:'s2',n:'Choose a weekend activity or extra free time',c:20},{id:'s3',n:'$5 spending money',c:20},
+ {id:'s4',n:'$10 gift card',c:40},{id:'s5',n:'$20 toward a hobby or wishlist item',c:80},{id:'s6',n:'$25 special outing',c:100},
+ {id:'s7',n:'$40 toward a theater outing or workshop',c:160},{id:'s8',n:'$50 toward a larger reward',c:200}];
+const SEASONS=[
+ {n:'Sight-Reading Season',b:["Sight-read a hymn", "Sight-read hands together", "Read a new rhythm", "Sight-read in a new key", "Sight-read a duet part"],q:["Sight-read a full page without stopping", "Look two measures ahead while you sight-read", "Sight-read the left hand of a new piece", "Sight-read a song from a musical", "Clap and count a new rhythm, then play it"],d:'Sight-read 12 short pieces you have never played before.',t:12,u:'pieces'},
+ {n:"Composer's Workshop",b:["Write a 4-bar tune", "Give a tune a title", "Write a bass line", "Question and answer tune", "Write down 2 measures"],q:["Compose a 4-measure melody about your day", "Write a left-hand pattern for your melody", "Make up a tune that answers another tune", "Write down 2 measures of your own music", "Turn a phrase from your piece into a brand-new tune"],d:'Write 4 phrases of your own piece, then give it a title.',t:4,u:'phrases'},
+ {n:'Classical Legends',b:["Play some Bach", "Play some Mozart", "Listen to Beethoven", "Play a minuet", "Learn a composer fact"],q:["Play something classical with crisp, even fingers", "Listen to a Chopin piece, then play a phrase you remember", "Play a piece the way Mozart might: light and elegant", "Learn one fact about a composer and tell someone", "Play a Baroque piece with no pedal at all"],d:'Play pieces by 3 different classical composers.',t:3,u:'composers'},
+ {n:'Broadway Season',b:["Play a show tune", "Sing while you play", "Play a big finale", "Play a ballad softly", "Act out a song"],q:["Play a show tune like it is opening night", "Sing along while you play a song from a musical", "Play the big ending of a musical number with drama", "Play a show-tune ballad as softly as you can", "Pick out a melody from a musical by ear"],d:'Learn 2 songs from musicals.',t:2,u:'songs'},
+ {n:'Spring Recital',b:["Bow after playing", "Play for a pet", "Recital piece, top to end", "Announce your piece", "Play for a video call"],q:["Announce your piece, play it, then take a bow", "Perform for a pet or a stuffed-animal audience", "Play your recital piece from the top with no stopping", "Record a performance and watch it once", "Play for someone over a video call"],d:'Perform for 5 different people.',t:5,u:'performances'},
+ {n:'Movie Magic',b:["Play a movie theme", "Play a villain theme", "Make a soundtrack", "Play an adventure theme", "Score a scene"],q:["Play a movie theme with big, dramatic dynamics", "Improvise music for a chase scene", "Play a theme as if it were the end credits", "Make up a theme for your favorite character", "Play a movie melody in a minor key"],d:'Learn 2 movie or TV themes.',t:2,u:'themes'},
+ {n:'Rhythm Quest',b:["Clap a rhythm", "Play in 3/4 time", "Play syncopation", "Speed up 4 clicks", "Triplet scale"],q:["Play a passage with the metronome, then 4 clicks faster", "Clap a tricky rhythm, then play it", "Play something in 3/4 time and feel the waltz", "Play a syncopated rhythm cleanly", "Play a scale in triplets with the metronome"],d:'Practice with a metronome on 10 different days.',t:10,u:'days'},
+ {n:'Memory Vault',b:["Memorize 4 new bars", "Play from memory", "Memorize an ending", "Map your piece", "Eyes off your hands"],q:["Memorize 4 new measures and play them", "Play a memorized section without looking at your hands", "Draw a map of the sections of your piece", "Memorize the ending of your piece", "Play a piece from memory for someone"],d:'Memorize 3 sections of a piece.',t:3,u:'sections'},
+ {n:'Scale Summit',b:["Three scales, hands together", "Scale in thirds", "Contrary motion scale", "Two-octave scale", "Scale in a rare key"],q:["Play three major scales hands together", "Play a scale in contrary motion", "Play a two-octave scale with smooth thumb crossings", "Play a scale with a crescendo up and a diminuendo down", "Play a scale in a key you hardly ever use"],d:'Play all 12 major scales hands together.',t:12,u:'scales'},
+ {n:'Minor Key Mysteries',b:["Play a minor scale", "Spooky improv", "Play in A minor", "Major to minor", "Mysterious melody"],q:["Play a melody in major, then in minor", "Improvise a spooky tune in a minor key", "Play a harmonic minor scale", "Play a minor piece with lots of mood", "Make a happy tune sound mysterious"],d:'Learn 2 pieces in minor keys.',t:2,u:'pieces'},
+ {n:'Improv Month',b:["Improvise on 3 chords", "Make up a blues", "Improvise a lullaby", "Call and response", "Black-key jam"],q:["Improvise a melody over C, F and G", "Make up a short blues with your left hand", "Improvise a lullaby for someone", "Play call and response with yourself: ask, then answer", "Improvise on just the black keys"],d:'Improvise over 8 different chord patterns.',t:8,u:'patterns'},
+ {n:'Holiday Concert',b:["Play a carol", "Holiday duet", "Play for family", "Jingle-bell rhythm", "Holiday medley"],q:["Play a holiday song for your family", "Play a carol with a fancy ending", "Combine two holiday songs into a medley", "Play a holiday tune in a new key", "Play a holiday piece with big dynamics"],d:'Perform 3 holiday pieces for family.',t:3,u:'pieces'}];
+const BINGO_POOL=['Sight-read a new song','Play with eyes closed','Master 4 tricky measures','Play a favorite old piece','Practice a scale','Record yourself playing','Play at half tempo','Compose 8 measures','Play for someone','Use a metro\u00adnome','Left hand only','Play with big drama','Try a Broadway song','Spot a chord pattern','Memorize 4 measures','Play a duet','Right hand only','Try a new key','Smooth a section change','Listen to a pro pianist','Work backwards by section','Improvise a melody','Clean section 3 times in a row','Mini concert','Play a movie theme','Clap a rhythm first','Teach someone a tune','Play a piece in minor','Staccato, then legato','Fix the hardest measure','Lullaby version','Write lyrics to a melody','Arpeggios in 3 keys','Play a tune by ear','Play super quiet','10 focused minutes','Music box version','Play with no pedal','Hands separate, then together','Play it as a march','Name every note in a bar','Five-finger pattern','Play without stopping','Try a new fingering','Polish the last line','Eyes on the music','Find a repeating pattern','Sing while you play','Play a duet part','Slow and perfectly even'];
+const SIDE=['Play your piece as quietly as a sleeping dragon','Play a scale in contrary motion','Clap the rhythm of a tricky line before you play it','Play one hand while singing the other part','Sight-read 8 measures you have never seen','Play a piece in a different octave','Improvise a villain theme in a minor key','Play your hardest measure 5 times perfectly in a row','Transpose a short melody into a new key','Play a piece staccato, then legato','Make up a 4-chord progression and loop it','Pick out a show tune by ear','Play a section at half tempo with perfectly even notes','Teach someone a 4-note melody','Play 4 measures with your eyes closed','Find every repeated pattern in your piece','Play a piece as if it were a movie chase scene','Play your scales up, then down, with no stops','Compose a 4-measure fanfare for a royal entrance','Perform your best piece as a mini concert','Play a whole piece with your eyes on the music, never your hands','Play a phrase like a question, then like an answer','Play your piece as if it were a lullaby','Play a section twice as slow and perfectly even','Play the melody alone, then add the left hand','Find the loudest and softest spots in your piece and exaggerate them','Play a scale with your eyes closed','Play a piece with no pedal, then with pedal','Play the last line of your piece 3 times perfectly','Teach someone the name of every note in one measure','Play a five-finger pattern in a new key','Play your piece and stop only at the very end','Try a different fingering for a hard spot, then pick the best one','Play a piece at a marching tempo','Find a pattern that repeats in your music and play every copy','Play a duet with someone in your family','Make up words for a melody and sing them while you play','Play an arpeggio in three different keys','Play your piece in the style of a music box','Play a passage hands separately, then together'];
+/* the d20: a 20 is always the mini concert; other rolls pick from the general pool plus this month's themed quests, shuffled each week */
+const SIDE_CRIT='Perform your best piece as a mini concert';
+function sideFor(dk,n){if(n===20)return SIDE_CRIT;const d=parseD(dk),pool=SIDE.filter(x=>x!==SIDE_CRIT).concat(SEASONS[d.getMonth()].q);return pool[hash(dkey(monday(d))+'|'+n)%pool.length]}
+const WILD=[
+ {n:'Staccato Bat',ch:[['Play a scale staccato, every note short and crisp',2],['Play 4 measures of your piece staccato, then legato',2],['Play an arpeggio staccato, up and down',3],['Play a staccato melody with crisp, bouncy notes',2],['Play a march with every note short and sharp',2]]},
+ {n:'Octave Octopus',ch:[['Play a passage hands together without a slip',2],['Play a scale in octaves with both hands',2],['Play the trickiest spot where your hands work together, cleanly',3],['Play hands separately, then hands together, perfectly',2],['Play a passage where your hands cross over',2]]},
+ {n:'Bass Clef Yeti',ch:[['Play 4 measures left hand alone, perfectly',3],['Play a left-hand scale over two octaves',2],['Make the bass line of your piece sing out',2],['Play a growly pattern on the lowest notes of the piano',2],['Play your piece with the left hand louder than the right',2]]},
+ {n:'Trill Queen Bee',ch:[['Play a trill for 8 counts, fast and even',3],['Play a scale at your fastest clean tempo',2],['Play your fastest passage cleanly',2],['Play a five-finger pattern fast and even',3],['Play a chromatic scale for one octave without a slip',2]]},
+ {n:'Sight-Reading Owl',ch:[['Sight-read 4 measures you have never seen',1],['Play 8 measures from memory, no peeking',2],['Name and play 5 random notes from your music',2],['Sight-read a hands-together line',1],['Play the hardest measure of a new piece slowly and correctly',2]]},
+ {n:'Fortissimo Dragon',ch:[['Play a crescendo from a whisper to a roar',3],["Play your piece's ending with dramatic flair",2],['Play one phrase three ways: soft, medium, then loud',1],['Play a phrase with a sudden fortissimo surprise',2],['Play a huge ending with a dramatic pause before the last chord',2]]}];
+const WREW={common:20,rare:30,epic:50},WGAP=10000,WAIT=30*60000;
+const LINES=[[0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],[0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],[0,6,12,18,24],[4,8,12,16,20]];
+const PLANS={full:[5,5,15,5],short:[3,2,8,2]};
+const PH=[['Warm-up quest','Scales, technique or finger exercises','#8fb8ff','Warm'],['Side quest','Sight-reading or a bonus challenge','#c79bff','Side'],['Main quest',"Your teacher's pieces and boss battles",'#7fe3c4','Main'],['Free play','Broadway, pop, improvising or old favorites','#ffd15c','Free']];
+
+const COIN_V='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd15c"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="#e0a92a" stroke-width="1.4"/><ellipse cx="10.4" cy="15" rx="2.4" ry="1.9" fill="#8a5a00"/><path d="M12.6 15V7.4q3 1 3.4 3.6" fill="none" stroke="#8a5a00" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const coin=()=>ART['coin.png']?'<svg viewBox="0 0 24 24" aria-hidden="true"><image href="art/coin.png" width="24" height="24"/></svg>':COIN_V;
+const STAR='<svg viewBox="0 0 24 24" aria-label="Goal met"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6L12 16.2l-5.4 3.1 1.3-6-4.6-4.1 6.1-.6Z" fill="#ffd15c"/></svg>';
+const MASK='<svg viewBox="0 0 24 24" aria-label="Theater day"><path d="M2 5q6-3 12 0 1 9-6 13Q1 14 2 5Z" fill="#ff6f91"/><path d="M5.5 8.5h2M9.5 8.5h2M6 12q2 2 4 0" stroke="#2a0d1c" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M12 9q5-2 10 0 0 8-5 11-3-1-4.5-4" fill="#8fb8ff"/><path d="M15 12h2M19 12h1.5M15.5 16q2-2 4 0" stroke="#1e1233" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>';
+const CHECK='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SPK_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4ZM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+const SPK_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4ZM17 9l5 6M22 9l-5 6"/></svg>';
+const GLYPH={
+ bolt:'<path d="M55 24 36 56h14l-6 26 22-36H52l7-22Z" fill="currentColor"/>',
+ key:'<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="38" cy="50" r="11"/><path d="M49 50h24M66 50v10M73 50v7"/></g>',
+ glass:'<g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="45" cy="46" r="14"/><path d="m55 57 14 15"/></g>',
+ mask:'<path d="M30 34q20-8 40 0 2 26-20 40-22-14-20-40Z" fill="currentColor"/><path d="M38 45h8M54 45h8M40 56q10 9 20 0" fill="none" stroke="var(--cr)" stroke-width="4" stroke-linecap="round"/>',
+ quill:'<path d="M70 24C50 28 38 46 35 72l6-4c3-15 13-29 29-44Z" fill="currentColor"/><path d="M35 72l-5 8" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+ crown:'<path d="M28 66 32 38l10 14 8-18 8 18 10-14 4 28Z" fill="currentColor"/><rect x="28" y="69" width="44" height="7" rx="2" fill="currentColor"/>',
+ star:'<path d="M50 26l6 15 16 1-12 10 4 16-14-9-14 9 4-16-12-10 16-1Z" fill="currentColor"/>',
+ mic:'<rect x="43" y="26" width="14" height="28" rx="7" fill="currentColor"/><path d="M36 46q0 16 14 16t14-16M50 62v10M41 74h18" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>',
+ compass:'<circle cx="50" cy="50" r="19" fill="none" stroke="currentColor" stroke-width="5"/><path d="M50 34 56 50 50 66 44 50Z" fill="currentColor"/>'};
+const crest=(g,on,generic)=>{const bid=generic?null:(BADGES.find(b=>b.g===g)||{}).id;if(bid&&ART['badge-'+bid+'.png'])return `<svg viewBox="0 0 100 104" aria-hidden="true"><image href="art/badge-${bid}.png" width="100" height="104"${on?'':' opacity=".38" style="filter:grayscale(1)"'}/></svg>`;const f=on?'#ff6f91':'#2b1b47';return `<svg viewBox="0 0 100 104" aria-hidden="true" style="--cr:${f}"><path d="M50 4 90 18v34c0 25-18 39-40 48C28 91 10 77 10 52V18Z" fill="${f}" stroke="${on?'#ffd15c':'#6b5799'}" stroke-width="4"${on?'':' stroke-dasharray="6 6"'}/>${on?'<path d="M50 4 90 18v34c0 25-18 39-40 48Z" fill="#000" opacity=".14"/><path d="M14 22 50 9" stroke="#ffd0dc" stroke-width="3" stroke-linecap="round"/>':''}<g color="${on?'#2a0d1c':'#8a76b8'}">${GLYPH[g]}</g></svg>`};
+const MCOL=['#ff6f91','#7fe3c4','#8fb8ff','#ffd15c','#c79bff','#ff9e6b'];
+function monster(id,dead){const n=hash(id)%6+1,af='boss-'+n+(dead?'-down':'')+'.png';if(ART[af])return `<svg viewBox="0 0 120 104" aria-hidden="true"><image href="art/${af}" width="120" height="104"/></svg>`;const c=MCOL[hash(id)%MCOL.length];
+ const eyes=dead?'<path d="M41 46l10 10M51 46 41 56M69 46l10 10M79 46 69 56" stroke="#2a0d1c" stroke-width="4" stroke-linecap="round"/>':'<circle cx="46" cy="51" r="9" fill="#fff"/><circle cx="74" cy="51" r="9" fill="#fff"/><circle cx="48" cy="53" r="4" fill="#2a0d1c"/><circle cx="76" cy="53" r="4" fill="#2a0d1c"/><path d="M36 38l16 6M84 38l-16 6" stroke="#2a0d1c" stroke-width="4" stroke-linecap="round"/>';
+ return `<svg viewBox="0 0 120 104" aria-hidden="true"><ellipse cx="60" cy="97" rx="44" ry="6" fill="#000" opacity=".3"/><path d="M38 32 28 8l20 18ZM82 32l10-24-20 18Z" fill="#f3e2c7"/><path d="M18 84C8 46 36 24 60 24s52 22 42 60c-14 10-70 10-84 0Z" fill="${c}"/><path d="M60 24c24 0 52 22 42 60-12 8-30 10-42 10Z" fill="#000" opacity=".16"/><path d="M28 52c2-12 12-20 22-22" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>${eyes}<path d="M44 73q16 ${dead?-7:10} 32 0" fill="none" stroke="#2a0d1c" stroke-width="4" stroke-linecap="round"/>${dead?'':'<path d="M50 74l3 6 3-5ZM64 75l3 5 3-6Z" fill="#fff"/>'}<ellipse cx="95" cy="33" rx="4" ry="3" fill="#2a0d1c" opacity=".75"/><path d="M98.5 33V17q6 2 7 8" fill="none" stroke="#2a0d1c" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round"/></svg>`}
+
+/* ---------- art (painted images, each falls back to the drawing above if it fails) ---------- */
+const ART={},NS='http://www.w3.org/2000/svg';
+const svgImg=(href,x,y,w,h)=>{const i=document.createElementNS(NS,'image');i.setAttribute('href',href);i.setAttribute('x',x);i.setAttribute('y',y);i.setAttribute('width',w);i.setAttribute('height',h);return i};
+function placeArt(f){const u='art/'+f;
+ if(f==='map-bg.webp'){const g=$('#mapArt');if(!g.firstChild)g.appendChild(svgImg(u,0,0,1000,580));return}
+ const m=/^lm(\d)\.png$/.exec(f);if(m){const g=$('#lm'+m[1]+' .art');if(g&&!g.dataset.art){g.appendChild(svgImg(u,-90,-165,180,180));g.dataset.art='1'}return}
+ if(f==='hero.png'){const b=$('#token .bob');if(b&&!$('#token').dataset.art){b.appendChild(svgImg(u,-25,-25,50,50));$('#token').dataset.art='1'}return}
+ const fill=(el,vb,w,h)=>{if(!el||el.dataset.art)return;el.setAttribute('viewBox',vb);el.insertBefore(svgImg(u,0,0,w,h),el.firstChild);el.dataset.art='1'};
+ if(f==='crest.png')fill($('svg.crest'),'0 0 40 40',40,40);
+ if(f==='chest.png')fill($('.vhero svg'),'0 0 100 100',100,100);
+ if(f==='coin.png')fill($('#coins').parentNode.querySelector('svg'),'0 0 24 24',24,24);
+ if(f==='d20.png')fill($('#d20 svg'),'0 0 100 100',100,100)}
+const ART_FILES=['map-bg.webp','hero.png','lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png','crest.png','coin.png','chest.png','d20.png',
+ ...[1,2,3,4,5,6].flatMap(n=>['boss-'+n+'.png','boss-'+n+'-down.png']),...['tempo','memory','detective','drama','composer','comeback','repertoire','recording','explorer'].map(b=>'badge-'+b+'.png')];
+let artT=0;
+function loadArt(){ART_FILES.forEach(f=>{const im=new Image();im.decoding='async';
+ im.onload=()=>{ART[f]=true;try{placeArt(f)}catch(e){}clearTimeout(artT);artT=setTimeout(()=>{try{render()}catch(e){}},150)};
+ im.onerror=()=>{ART[f]=false};im.src='art/'+f})}
+
+/* ---------- state ---------- */
+const blank=()=>({v:1,log:[],arch:0,vouchers:[],shop:null,bosses:[],badges:{},pendB:{},bingo:{w:'',m:[12],d:{}},months:{},mt:{d:'',n:0},theater:[],milestone:'',goal:50,cap:100,pin:'',name:'',roll:null,maxT:0,wild:{d:'',n:0,cur:null,book:{}},updatedAt:0});
+function norm(o){const s=Object.assign(blank(),JSON.parse(JSON.stringify(o||{})));
+ for(const k of ['log','vouchers','bosses','theater'])if(!Array.isArray(s[k]))s[k]=[];
+ if(!s.bingo||!Array.isArray(s.bingo.m))s.bingo={w:'',m:[12],d:{}};if(!s.bingo.d||typeof s.bingo.d!=='object')s.bingo.d={};
+ if(!s.badges||typeof s.badges!=='object')s.badges={};
+ if(!s.months||typeof s.months!=='object')s.months={};if(!s.pendB||typeof s.pendB!=='object')s.pendB={};if(!s.mt||typeof s.mt!=='object')s.mt={d:'',n:0};
+ if(s.shop!==null&&!Array.isArray(s.shop))s.shop=null;
+ s.goal=Math.max(5,Math.min(500,Math.round(+s.goal)||50));s.cap=Math.max(20,Math.min(1000,Math.round(+s.cap)||100));if((+s.v||1)<2){if(s.cap===150)s.cap=100;s.v=2}s.arch=+s.arch||0;s.name=String(s.name||'').slice(0,20);s.maxT=+s.maxT||0;if(!s.wild||typeof s.wild!=='object')s.wild={d:'',n:0,cur:null,book:{}};if(!s.wild.book||typeof s.wild.book!=='object')s.wild.book={};if(!s.wild.cur||typeof s.wild.cur!=='object'||!WILD[s.wild.cur.m-1])s.wild.cur=null;s.wild.n=+s.wild.n||0;s.updatedAt=+s.updatedAt||0;
+ s.log=s.log.filter(e=>e&&typeof e==='object').map(e=>({...e,x:Math.round(+e.x)||0}));
+ s.bosses.forEach(b=>{if(!Array.isArray(b.s)||b.s.length!==6)b.s=[0,0,0,0,0,0];if(!b.id)b.id=uid();if(!Array.isArray(b.d)||b.d.length!==6)b.d=['','','','','',''];});
+ return s}
+let S=blank();
+const shop=()=>S.shop||DEFAULT_SHOP;
+const xp=()=>S.arch+S.log.reduce((a,e)=>a+e.x,0);
+const spent=()=>S.vouchers.filter(v=>v.st!=='refunded').reduce((a,v)=>a+(+v.c||0),0);
+const coins=()=>Math.floor(Math.max(0,xp())/20)-spent();
+const rankOf=x=>{let i=0;RANKS.forEach((r,j)=>{if(x>=r.x)i=j});return i};
+/* levels: each step is a little longer (150, 165, 180 … XP), about one level-up every 3–4 practice days */
+const LV=[0];for(let k=1;k<400;k++)LV.push(LV[k-1]+150+15*(k-1));
+const levelOf=x=>{let L=1;while(L<LV.length&&LV[L]<=x)L++;return L};
+const GML=levelOf(10000);
+const parseD=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const dayXP=k=>S.log.reduce((a,e)=>e.d===k?a+e.x:a,0);
+const practiceDays=()=>new Set(S.log.filter(e=>e.k==='quest'||e.k==='side').map(e=>e.d));
+function weekStreak(){const pd=practiceDays(),th=new Set(S.theater),cnt=m=>{let n=0;for(let i=0;i<7;i++){const k=dkey(addDays(m,i));if(pd.has(k)||th.has(k))n++}return n};
+ const m0=monday(),cur=cnt(m0);let s=cur>=4?1:0,m=addDays(m0,-7);for(let i=0;i<260&&cnt(m)>=4;i++){s++;m=addDays(m,-7)}return{s,cur}}
+function streak(){const pd=practiceDays(),th=new Set(S.theater);let d=new Date(),n=0;if(!pd.has(dkey(d)))d=addDays(d,-1);
+ for(let i=0;i<500;i++){const k=dkey(d);if(pd.has(k))n++;else if(!th.has(k))break;d=addDays(d,-1)}return n}
+function addLog(k,q,l,x,id){S.log.push({id:id||uid(),t:Date.now(),d:dkey(),k,q,l,x})}
+const lastPractice=()=>{const k=dkey();let best='';for(const e of S.log)if((e.k==='quest'||e.k==='side')&&e.d<k&&e.d>best)best=e.d;return best};
+const welcomeDue=()=>{const k=dkey(),lp=lastPractice();return !!lp&&Math.round((parseD(k)-parseD(lp))/864e5)>=5&&!S.log.some(e=>e.d===k&&(e.k==='back'||e.k==='quest'||e.k==='side'))};
+function welcomeBack(){if(!act(()=>addLog('back','back','Welcome-back bonus',25)))return;setTimeout(()=>celebrate('Welcome back!','The realm missed you!','Here is a 25 XP welcome-back bonus. Your quest picks up right where you left off.',landmark(rankOf(xp()))),420)}
+const questXP=k=>S.log.reduce((a,e)=>e.k==='quest'&&e.d===k?a+e.x:a,0);
+const rmLog=id=>{S.log=S.log.filter(e=>e.id!==id)};
+const findLog=(k,q)=>S.log.find(e=>e.k===k&&e.q===q);
+function trim(){if(S.log.length<=1500)return;const cut=Date.now()-150*864e5,keep=[];for(const e of S.log){if(['quest','side','bonus'].includes(e.k)&&e.t<cut)S.arch+=e.x;else keep.push(e)}S.log=keep}
+
+/* ---------- saving ---------- */
+const LSK='apq-state'+(window.__pqKey?':'+window.__pqKey:'');
+let ref=null,ready=false,saving=false,dirty=false,saveT=0,sync='local',base=0,sending=-1,pend=[],noDb=false;
+function cacheLocal(){try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}
+function loadLocal(){try{const r=localStorage.getItem(LSK);if(r){const o=norm(JSON.parse(r));if(o.updatedAt>S.updatedAt)S=o}}catch(e){}}
+function setSync(s){sync=s;const m={loading:'Loading your quest…',saved:'Progress saved',saving:'Saving…',local:'Saved on this device (offline)',error:'Saving trouble, will retry'};$('#sync').textContent=m[s]||''}
+function persist(){cacheLocal();dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,500)}
+/* another device saved first: take its copy, then replay what this device did that isn't saved yet */
+function adopt(r){S=r;base=r.updatedAt;if(pend.length){for(const f of pend){try{f()}catch(e){}}S.updatedAt=Math.max(Date.now(),base+1);dirty=true}cacheLocal();render()}
+async function flush(){if(!ref||!ready||saving||!dirty)return;saving=true;dirty=false;setSync('saving');
+ try{
+  try{if(ref.get){const sn=await ref.get();if(sn&&sn.exists){const r=norm(sn.data());if(r.updatedAt>0&&r.updatedAt!==base)adopt(r)}}}catch(e){}
+  const n=pend.length,data=JSON.parse(JSON.stringify(S));sending=data.updatedAt;await ref.set(data);base=data.updatedAt;pend=pend.slice(n);setSync('saved')
+ }catch(e){dirty=true;setSync('error')}
+ sending=-1;saving=false;if(dirty){clearTimeout(saveT);saveT=setTimeout(flush,sync==='error'?2500:400)}}
+async function connect(){let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
+ if(!db){noDb=true;pend=[];setSync('local');return}
+ try{ref=db.doc('quest/player')}catch(e){noDb=true;pend=[];setSync('local');return}
+ setSync('loading');const to=setTimeout(()=>{if(!ready)setSync('local')},10000);
+ try{ref.onSnapshot(snap=>{const fc=!!(snap.metadata&&snap.metadata.fromCache);
+  if(!snap.exists){if(fc||ready)return;clearTimeout(to);ready=true;if(S.updatedAt>0){dirty=true;flush()}else setSync('saved');return}
+  const r=norm(snap.data());
+  if(!ready){
+   if(fc){if(S.updatedAt===0&&r.updatedAt>0){S=r;cacheLocal();render()}return}
+   clearTimeout(to);ready=true;
+   if(r.updatedAt>=S.updatedAt){if(JSON.stringify(r)!==JSON.stringify(S))adopt(r);else base=r.updatedAt}else{base=r.updatedAt;dirty=true}
+   if(dirty)flush();else setSync('saved');return}
+  if(fc||r.updatedAt===base||r.updatedAt===sending||r.updatedAt===S.updatedAt)return;
+  adopt(r);if(dirty)flush()
+ },()=>{clearTimeout(to);if(!ready)setSync('local')})}catch(e){clearTimeout(to);setSync('local')}}
+const syncNote=()=>sync==='saved'||sync==='saving'?'Progress syncs to every device that opened your family link.':'Right now progress is saved on this device only. It syncs again once the internet is back.';
+
+/* ---------- sound ---------- */
+let AC=null,muted=false;try{muted=localStorage.getItem('apq-mute')==='1'}catch(e){}
+function ac(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){return null}return AC}
+function note(f,t0,d,type,g){const a=ac();if(!a||muted)return;try{const o=a.createOscillator(),v=a.createGain(),s=a.currentTime+t0;o.type=type||'triangle';o.frequency.value=f;v.gain.setValueAtTime(0,s);v.gain.linearRampToValueAtTime(g||.18,s+.015);v.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(v);v.connect(a.destination);o.start(s);o.stop(s+d+.05)}catch(e){}}
+const hz=m=>440*2**((m-69)/12);
+const SND={
+ quest:()=>[72,76,79].forEach((m,i)=>note(hz(m),i*.07,.4)),
+ coin:()=>{note(hz(83),0,.12,'square',.06);note(hz(88),.08,.4,'square',.06)},
+ chime:()=>[84,79].forEach((m,i)=>note(hz(m),i*.18,.7,'sine',.2)),
+ fanfare:()=>{[60,64,67,72].forEach((m,i)=>note(hz(m),i*.12,.5,'triangle',.2));[72,76,79,84].forEach(m=>note(hz(m),.55,1.3,'triangle',.1))},
+ dice:()=>note(hz(88+Math.floor(Math.random()*6)),0,.05,'square',.03),
+ soft:()=>note(hz(64),0,.25,'sine',.12),
+ wild:()=>{[52,55,58,61].forEach((m,i)=>note(hz(m),i*.07,.25,'sawtooth',.06));note(hz(40),.3,.9,'triangle',.22)},
+ hit:()=>{note(hz(45),0,.15,'square',.12);note(hz(64),.04,.12,'square',.06)}};
+function renderMute(){const b=$('#muteBtn');b.innerHTML=muted?SPK_OFF:SPK_ON;b.setAttribute('aria-label',muted?'Turn sound on':'Turn sound off')}
+
+/* ---------- effects ---------- */
+function confetti(n){if(reduce())return;const L=$('#fx'),cols=['#ffd15c','#ff6f91','#7fe3c4','#8fb8ff','#fbf3ff'];
+ for(let i=0;i<n;i++){const p=document.createElement('i');p.className='cf';p.style.left=Math.random()*100+'vw';p.style.background=cols[i%5];p.style.setProperty('--dx',(Math.random()*160-80)+'px');p.style.setProperty('--r',(Math.random()*720-360)+'deg');p.style.animationDelay=(Math.random()*.4)+'s';p.style.animationDuration=(1.6+Math.random()*1.2)+'s';L.appendChild(p);setTimeout(()=>p.remove(),3600)}}
+function floatXP(el,txt){if(!el||reduce())return;const r=el.getBoundingClientRect(),s=document.createElement('span');s.className='fxp';s.textContent=txt;s.style.left=(r.left+r.width/2)+'px';s.style.top=(r.top+4)+'px';$('#fx').appendChild(s);setTimeout(()=>s.remove(),1200)}
+let tT=0;function toast(msg,undo){const t=$('#toast');t.textContent='';const s=document.createElement('span');s.textContent=msg;t.appendChild(s);
+ if(undo){const b=document.createElement('button');b.className='btn sm';b.textContent=undo.label;b.onclick=()=>{t.hidden=true;undo.fn()};t.appendChild(b)}
+ t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>{t.hidden=true},undo?5000:3200)}
+function celebrate(kick,title,sub,art){$('#cKick').textContent=kick;$('#cTitle').textContent=title;$('#cSub').textContent=sub;$('#cArt').innerHTML=art||'';$('#celeb').hidden=false;SND.fanfare();confetti(90);setTimeout(()=>$('#celeb .btn').focus(),60)}
+function landmark(r){const g=$('#lm'+r+' .art');return g?`<svg viewBox="${ART['lm'+r+'.png']?'-90 -165 180 180':'-90 -170 180 180'}" aria-hidden="true"><circle cy="-60" r="88" fill="url(#gLit)"/>${g.outerHTML}</svg>`:crest('star',true,true)}
+function rankUp(r){mapScrolled=false;renderMap();celebrate('New rank unlocked · level '+levelOf(Math.max(0,xp())),'You are now a '+RANKS[r].n+'!',r===6?(S.milestone?'You reached the castle. Claim your Grand Maestro prize: '+S.milestone:'You reached the castle. Time to claim your Grand Maestro prize!'):'A new realm opens: '+REALMS[r]+'.',landmark(r))}
+
+/* ---------- modal ---------- */
+function modal(o){$('#mTitle').textContent=o.title;$('#mBody').innerHTML=o.body||'';const a=$('#mActions');a.textContent='';
+ (o.actions||[{label:'Close',cls:'pri'}]).forEach(x=>{const b=document.createElement('button');b.className='btn '+(x.cls||'');b.textContent=x.label;b.onclick=()=>{const r=x.fn?x.fn():undefined;if(r!==false)$('#modal').hidden=true};a.appendChild(b)});
+ $('#modal').hidden=false;setTimeout(()=>{const i=$('#mBody input');(i||a.querySelector('button')).focus()},40)}
+
+/* ---------- actions ---------- */
+function stats(){const x=xp();return{x,r:rankOf(x),L:levelOf(Math.max(0,x)),t:dayXP(dkey()),w:weekStreak()}}
+const SKEW=5*60000,clockBack=()=>S.maxT>0&&Date.now()<S.maxT-SKEW;
+function clockBlock(){SND.soft();modal({title:'Clock check',body:"<p>This device's date or time is earlier than your last quest, so quests are paused.</p><p class=\"muted small\">Set the date and time back to automatic and it unlocks. If the clock really is right, a parent can unlock it in the Parent corner.</p>"})}
+function act(fn,o){o=o||{};if(!o.parent&&clockBack()){clockBlock();return false}const keep=JSON.stringify(S),b0=stats(),c0=coins();
+ try{fn()}catch(e){S=norm(JSON.parse(keep));return false}
+ const c1=coins();if(!o.parent&&c1<0&&c1<c0){S=norm(JSON.parse(keep));SND.soft();toast("Those coins are already spent, so that can't be undone. Ask a parent if something needs fixing.");return false}
+ S.updatedAt=Math.max(Date.now(),S.updatedAt+1);if(!o.parent||!clockBack())S.maxT=Math.max(S.maxT,Date.now());if(!noDb)pend.push(fn);trim();persist();render();
+ const x=xp(),r=rankOf(x),L=levelOf(Math.max(0,x)),w=weekStreak();
+ if(r>b0.r)setTimeout(()=>rankUp(r),380);
+ else if(L>b0.L)setTimeout(()=>{toast(r===6&&L>GML?'Maestro star ★'+(L-GML)+'! You reached level '+L+'.':'Level up! You reached level '+L+'.');confetti(45);SND.coin()},300);
+ else if(b0.w.cur<4&&w.cur>=4)setTimeout(()=>{toast('4 days this week! Your streak is '+w.s+(w.s===1?' week.':' weeks in a row.'));confetti(40);SND.coin()},250);
+ else{const t=dayXP(dkey());if(b0.t<S.goal&&t>=S.goal)setTimeout(()=>{toast('Daily goal reached! The whole realm is cheering.');confetti(40);SND.coin()},250)}
+ return true}
+function undoFuture(){const now=Date.now(),k=dkey(),wk=wkey();
+ S.log=S.log.filter(e=>!(e.t>now+60000||e.d>k));
+ if(S.bingo.w>wk)S.bingo={w:'',m:[12],d:{}};else for(const [i,d] of Object.entries(S.bingo.d)){if(d>k){delete S.bingo.d[i];S.bingo.m=S.bingo.m.filter(x=>String(x)!==String(i))}}
+ S.bosses.forEach(o=>{o.d.forEach((d,i)=>{if(d>k){o.s[i]=0;o.d[i]=''}});if(o.j>now+60000)delete o.j});
+ if(S.roll&&S.roll.d>k)S.roll=null;
+ if(S.mt.d>k){const mk=S.mt.d.slice(0,7);S.months[mk]=Math.max(0,(S.months[mk]|0)-S.mt.n);S.mt={d:'',n:0}}
+ S.theater=S.theater.filter(d=>d<=k);
+ if(S.wild.d>k){S.wild.d='';S.wild.n=0}if(S.wild.cur&&S.wild.cur.t0>now+60000)S.wild.cur=null;
+ for(const [id,t] of Object.entries(S.pendB))if(t>now+60000)delete S.pendB[id];
+ S.vouchers.forEach(v=>{if(v.t>now+60000&&v.st==='pending')v.st='refunded'});
+ if(S.bingo.w===wk)reconcileBingo();S.bosses.forEach(reconBoss);
+ S.maxT=now}
+function reconBoss(o){const all=o.s.every(Boolean),has=findLog('boss',o.id);if(all&&!has)addLog('boss',o.id,'Boss defeated: '+o.n,150);if(!all&&has)rmLog(has.id)}
+function reconcileBingo(){const w=S.bingo.w,m=new Set(S.bingo.m);
+ LINES.forEach((l,i)=>{const key=w+':'+i,has=findLog('bingo',key),done=l.every(n=>m.has(n));
+  if(done&&!has){const paid=S.log.filter(e=>e.k==='bingo'&&String(e.q).startsWith(w+':')&&e.q!==w+':all'&&e.x>0).length;addLog('bingo',key,paid<4?'Bingo line':'Bingo line (weekly bonus maxed)',paid<4?50:0)}
+  if(!done&&has)rmLog(has.id)});
+ const bk=w+':all',hb=findLog('bingo',bk),all=m.size===25;if(all&&!hb)addLog('bingo',bk,'Bingo blackout',100);if(!all&&hb)rmLog(hb.id)}
+function bingoHint(m){let best=null;LINES.forEach(l=>{const left=l.filter(n=>!m.has(n));if(left.length&&left.length<=3&&(!best||left.length<best.length))best=left});return best}
+
+/* ---------- render ---------- */
+let lens=null,mapScrolled=false;
+function renderMap(){const svg=$('#map');if(!svg||!svg.getBoundingClientRect().width)return;
+ try{const segs=$$('#trail .seg'),pr=$$('#trail .prog');if(!lens)lens=segs.map(p=>p.getTotalLength());
+  const x=xp(),r=rankOf(x),f=r<6?(x-RANKS[r].x)/(RANKS[r+1].x-RANKS[r].x):1;
+  pr.forEach((p,i)=>{const L=lens[i],v=i<r?L:i===r?L*f:0;p.style.strokeDasharray=v.toFixed(1)+' '+(L+40).toFixed(1)});
+  const pt=r<6?segs[r].getPointAtLength(lens[r]*f):{x:905,y:150};
+  $('#token').setAttribute('transform','translate('+pt.x.toFixed(1)+' '+pt.y.toFixed(1)+')');
+  $$('.lm').forEach((g,i)=>g.classList.toggle('locked',i>r));
+  const w=$('#mapwrap');if(!mapScrolled&&w.scrollWidth>w.clientWidth+4){w.scrollLeft=Math.max(0,pt.x/1000*svg.clientWidth-w.clientWidth/2);mapScrolled=true}
+ }catch(e){}}
+function renderName(){const n=S.name,t=n?n+(/s$/i.test(n)?"'":"'s")+' Piano Quest':'Piano Quest';$('#appName').textContent=t;document.title=t;$('#tokInit').textContent=n?n[0].toUpperCase():'★'}
+function renderHUD(){renderName();const x=xp(),r=rankOf(x),L=levelOf(Math.max(0,x)),t=dayXP(dkey()),c=coins(),a=LV[L-1],b=LV[L],ws=weekStreak();
+ $('#rNum').textContent=r+1;$('#lvNum').textContent=L;$('#rName').textContent=RANKS[r].n;$('#rStar').textContent=r===6&&L>GML?' ★'+(L-GML):'';$('#totXP').textContent=fmt(x);
+ $('#xpBar').style.width=Math.max(0,Math.min(100,(x-a)/(b-a)*100))+'%';
+ $('#xpNext').textContent=x<=0?'Your journey starts at the cottage. Log your first quest below!':fmt(b-x)+' XP to level '+(L+1)+(r<6?' · '+fmt(RANKS[r+1].x-x)+' XP to '+RANKS[r+1].n:' · every new level earns a Maestro star');
+ $('#streakTxt').textContent=(ws.s===1?'week':'weeks')+' in a row · '+Math.min(ws.cur,4)+'/4 days this week';
+ $('#todayXP').textContent=fmt(t);$$('.goalTxt').forEach(e=>{e.textContent=S.goal});
+ $('#ring').style.strokeDashoffset=(163.36*(1-Math.max(0,Math.min(1,t/S.goal)))).toFixed(2);
+ $('#coins').textContent=fmt(c);$('#streak').textContent=ws.s;
+ $('#mini').innerHTML=`<span class="rk">${RANKS[r].n}</span><span>Level ${L}</span><span>${fmt(x)} XP</span><span>${coin()}${fmt(c)}</span>`}
+function renderQuestCounts(){const k=dkey();QUESTS.forEach(q=>{const n=S.log.filter(e=>e.k==='quest'&&e.q===q.id&&e.d===k).length,mx=QMAX[q.id]||2,el=$('#qc-'+q.id);if(el){el.textContent=n?n+'/'+mx+' today':'';el.parentNode.classList.toggle('max',n>=mx)}});
+ const qx=questXP(k);$('#capTxt').textContent=welcomeDue()?'Welcome back! Your first quest today earns a 25 XP welcome-back bonus.':qx>=S.cap?"You've reached today's "+S.cap+' XP quest limit. Amazing work!':'Quest XP today: '+qx+' of '+S.cap+' max. Each quest counts a few times a day.'}
+function renderLog(){const k=dkey(),items=S.log.filter(e=>e.d===k).slice().reverse();
+ $('#logList').innerHTML=items.length?items.map(e=>`<li><span class="lt">${esc(e.l)}</span><span class="lxp">${e.x>=0?'+':''}${e.x} XP</span>${['quest','side','bonus'].includes(e.k)?`<button class="rm" data-act="rm" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.l)}">×</button>`:''}</li>`).join(''):'<li class="empty">No quests logged yet today. Tap a quest above when you finish it.</li>'}
+function renderWeek(){const m=monday(),today=dkey(),th=new Set(S.theater),pd=practiceDays(),names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];let tot=0,days=0;
+ $('#days').innerHTML=names.map((n,i)=>{const k=dkey(addDays(m,i)),x=dayXP(k);tot+=x;if(pd.has(k))days++;const h=Math.max(0,Math.min(100,x/S.goal*100));
+  return `<div class="day${k===today?' now':''}${k>today?' fut':''}"><div class="dbar"><i style="height:${h}%"></i></div><b>${x||''}</b><span>${n}</span><span class="dic">${x>=S.goal?STAR:th.has(k)?MASK:''}</span></div>`}).join('');
+ $('#weekSum').textContent=fmt(tot)+' XP this week across '+days+' practice day'+(days===1?'':'s')+'.';
+ $('#thBtn').textContent=th.has(today)?'Undo theater day':'Mark today a theater day'}
+function renderSeason(){const now=new Date(),mk=mkey(now),s=SEASONS[now.getMonth()],c=S.months[mk]|0;
+ $('#sMonth').textContent=now.toLocaleString('en-US',{month:'long'})+' challenge · 100 XP reward';
+ $('#sTitle').textContent=s.n;$('#sText').textContent=s.d;$('#sBar').style.width=Math.min(100,c/s.t*100)+'%';
+ $('#sCount').textContent=c>=s.t?'Challenge complete with '+c+' '+s.u+'. +100 XP earned!':c+' of '+s.t+' '+s.u}
+function renderRoll(){const r=S.roll,o=$('#dOut');if(rolling)return;
+ if(!r||r.d!==dkey()){$('#dNum').textContent='20';o.innerHTML='<p class="muted">Tap the die to roll today\'s side quest.</p>';return}
+ const x=r.n===20?30:15;$('#dNum').textContent=r.n;
+ o.innerHTML=`<p class="dk">${r.n===20?'Critical hit!':r.n===1?'Wild magic!':'You rolled '+r.n}</p><p class="dc">${esc(sideFor(r.d,r.n))}</p>`+(r.done?'<p class="done">Side quest complete. New roll tomorrow.</p>':`<button class="btn pri" data-act="side-done">I did it · +${x} XP</button>`)}
+function board(w){const r=rng(hash(w)),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ const th=sh(SEASONS[parseD(w).getMonth()].b.slice()).slice(0,4),gen=sh(BINGO_POOL.filter(x=>!th.includes(x))).slice(0,20),s=sh(gen.concat(th));s.splice(12,0,'Free space');return s}
+const marks=()=>S.bingo.w===wkey()?S.bingo.m:[12];
+function renderBingo(){const w=wkey(),sq=board(w),m=new Set(marks()),mo=monday(),hint=bingoHint(m);
+ $('#bingo').innerHTML='BINGO'.split('').map(l=>`<div class="bl" aria-hidden="true">${l}</div>`).join('')+sq.map((t,i)=>`<button class="bq${m.has(i)?' on':''}${i===12?' free':''}${hint&&hint.includes(i)?' hint':''}" data-act="bingo" data-i="${i}" aria-pressed="${m.has(i)}">${t}</button>`).join('');
+ $('#bSq').textContent=m.size;$('#bLines').textContent=LINES.filter(l=>l.every(n=>m.has(n))).length;
+ $('#bWeek').textContent='Board for '+shortD(mo)+' – '+shortD(addDays(mo,6))+' · new board every Monday';
+ const td=Object.values(S.bingo.w===w?S.bingo.d:{}).filter(v=>v===dkey()).length;$('#bToday').textContent=(td>=4?"You've marked 4 squares today, the daily max. More tomorrow!":'Squares marked today: '+td+' of 4.')+(hint?' '+hint.length+' more for BINGO! Look for the glowing squares.':'')}
+function renderBosses(){const el=$('#bosses');
+ if(!S.bosses.length){el.innerHTML='<p class="empty">No bosses yet. Summon one for each big piece you\'re learning.</p>';return}
+ const k=dkey();el.innerHTML=S.bosses.map(bo=>{const done=bo.s.filter(Boolean).length,dead=done===6,hp=6-done,id=esc(bo.id),nx=bo.s.indexOf(0),tip=dead?'':bo.j?'Your final battle is waiting for a parent or teacher to judge.':nx===5?'Ready for the final battle! Tap it when you can play it beautifully.':bo.d.includes(k)?'Stage done today. The next one unlocks in 2 days.':bo.d.includes(dkey(addDays(new Date(),-1)))?'Stage done yesterday. The next one unlocks tomorrow.':'Next up: Stage '+(nx+1)+'. One stage every other day.';
+  return `<article class="boss card${dead?' dead':''}"><div class="bh">${monster(bo.id,dead)}<div><p class="muted">${dead?'Defeated · +150 XP earned':'Boss battle · 150 XP reward'}</p><h3>${esc(bo.n)}</h3><div class="hp" role="img" aria-label="Boss health ${hp} of 6">${[0,1,2,3,4,5].map(i=>`<i class="${i<hp?'on':''}"></i>`).join('')}</div></div></div>
+  <ul class="stages">${STAGES.map((st,i)=>`<li><button class="chk${bo.s[i]?' on':''}${i===5&&bo.j&&!bo.s[5]?' wait':''}" data-act="stage" data-b="${id}" data-s="${i}" aria-pressed="${!!bo.s[i]}"><span class="box">${bo.s[i]?CHECK:i===5&&bo.j?'…':''}</span><span class="st">${i<5?'Stage '+(i+1)+': ':''}${st}</span></button></li>`).join('')}</ul>${tip?`<p class="muted small" style="margin-bottom:10px">${tip}</p>`:''}
+  <button class="btn ghost sm" data-act="boss-rm" data-b="${id}">Remove boss</button></article>`}).join('')}
+function renderBadges(){let n=0;$('#badges').innerHTML=BADGES.map(bd=>{const t=S.badges[bd.id];if(t)n++;
+ const pb=!t&&S.pendB[bd.id];return `<button class="bd${t?' on':pb?' pend':''}" data-act="badge" data-id="${bd.id}">${crest(bd.g,!!t)}<b>${bd.n}</b><span>${bd.d}</span><em>${t?'Earned '+shortD(new Date(t)):pb?'Waiting for a parent':'+50 XP'}</em></button>`}).join('');
+ $('#bdCount').textContent=n+' of '+BADGES.length+' collected'}
+function renderVault(){const c=coins(),x=xp();$('#vCoins').textContent=fmt(c);
+ $('#shop').innerHTML=shop().map(it=>{const ok=c>=it.c;return `<div class="si"><div class="sp">${coin()}${fmt(it.c)}</div><p>${esc(it.n)}</p><button class="btn sm${ok?' pri':''}" data-act="buy" data-id="${esc(it.id)}"${ok?'':' disabled'}>${ok?'Redeem':fmt(it.c-c)+' more coins'}</button></div>`}).join('');
+ const t=S.vouchers.slice().reverse();
+ $('#tickets').innerHTML=t.length?t.map(v=>`<li class="${v.st==='given'?'given':v.st==='refunded'?'refunded':'pending'}"><span>${esc(v.n)}</span><em>${v.st==='given'?'Claimed':v.st==='refunded'?'Refunded':'Show a parent'}</em></li>`).join(''):'<li class="empty">No tickets yet. Redeem a treasure and it shows up here.</li>';
+ $('#prize').innerHTML=(S.milestone?`<p class="pz">${esc(S.milestone)}</p>`:'<p class="muted">Pick the big prize you\'re questing for, with a parent\'s okay, and write it here.</p>')+`<div class="bar"><i style="width:${Math.max(0,Math.min(100,x/100))}%"></i></div><p class="muted">${fmt(Math.max(0,Math.min(x,10000)))} of 10,000 XP</p><div><button class="btn sm" data-act="prize-edit">${S.milestone?'Change prize':'Choose your prize'}</button></div>`}
+/* ---------- wild monsters ---------- */
+let wildHid=0,wildHere=0,wI=0,wKey='';
+/* which device this is, so a monster that jumps out on her iPad doesn't also pop up on a parent's phone */
+const DEV=(()=>{try{let d=localStorage.getItem('pq-dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('pq-dev',d)}return d}catch(e){return 'x'}})();
+function wildArt(m,down,sil){const f='boss-'+m+(down?'-down':'')+'.png';if(ART[f])return `<svg viewBox="0 0 120 104" aria-hidden="true"><image href="art/${f}" width="120" height="104"${sil?' opacity=".55" style="filter:brightness(0)"':''}/></svg>`;return monster('wild'+m,down)}
+const wildExpired=c=>{const t=Date.now();return c.fight?t>c.until:t>c.t0+WAIT};
+const wildLive=c=>!!c&&!c.won&&!wildExpired(c);
+function spawnWild(src,R){R=R||Math.random;const t0=Date.now(),x=R(),r=x<.05?'epic':x<.3?'rare':'common',m=1+Math.floor(R()*6),c=Math.floor(R()*WILD[m-1].ch.length),need=Math.min(4,WILD[m-1].ch[c][1]+(r==='common'?0:1)),k=dkey();
+ if(src==='parent')wildHere=t0;
+ return act(()=>{const w=S.wild;if(src!=='parent'){w.n=(w.d===k?w.n:0)+1;w.d=k}w.cur={m,c,r,need,hits:0,t0,fight:false,fs:0,until:0,last:0,src,dev:src==='parent'?'':DEV}},{parent:src==='parent'})}
+/* the roll is fixed per day and quest count, so undoing and relogging can't fish for monsters */
+function maybeWild(){const w=S.wild,k=dkey();if(wildLive(w.cur)||clockBack())return;const n=w.d===k?w.n:0;if(n>=2)return;
+ const qd=S.log.filter(e=>(e.k==='quest'||e.k==='side')&&e.d===k).length;if(qd>6)return;const R=rng(hash(k+'|'+qd+'|'+n+'|wild')),p=n===0?(qd>=3?.14:.08):.04;
+ if(R()>=p)return;setTimeout(()=>{if(wildLive(S.wild.cur)||!$('#celeb').hidden||!$('#modal').hidden||!$('#parentOv').hidden)return;spawnWild('kid',R)},900)}
+function openWild(){const o=$('#wild');wildHid=0;wKey='';o.hidden=false;renderWild();clearInterval(wI);wI=setInterval(()=>{if(o.hidden){clearInterval(wI);return}renderWild()},500);
+ if(!reduce()){o.classList.remove('flash');void o.offsetWidth;o.classList.add('flash')}SND.wild();setTimeout(()=>{const b=$('#wAct .pri');if(b)b.focus()},80)}
+function renderWild(){const o=$('#wild'),c=S.wild.cur;if(!c){o.hidden=true;clearInterval(wI);return}
+ const W=WILD[c.m-1],nm=(c.r==='epic'?'Golden ':'')+W.n,rew=WREW[c.r],st=c.won?'won':wildExpired(c)?'lost':c.fight?'fight':'appear',key=c.t0+st+c.hits+(ART['boss-'+c.m+(c.won?'-down':'')+'.png']?'a':'v');
+ o.dataset.r=c.r;
+ if(key!==wKey){wKey=key;
+  $('#wTag').textContent=c.r==='epic'?'Epic wild encounter!':c.r==='rare'?'Rare wild encounter':'Wild encounter';
+  $('#wMon').innerHTML=wildArt(c.m,c.won);
+  $('#wTitle').textContent=st==='won'?'Victory!':st==='lost'?'The '+nm+' got away!':st==='fight'?'Battle: '+nm:'A wild '+nm+' appears!';
+  $('#wText').textContent=st==='won'?'You beat the '+nm+'. +'+rew+' XP!':st==='lost'?'No worries. Wild monsters come back when you least expect it.':W.ch[c.c][0]+(st==='fight'?'. Tap Hit each time you play it cleanly.':'. Do it '+(c.need===1?'once':c.need+' times')+' to win '+rew+' XP.');
+  $('#wHp').innerHTML=st==='lost'?'':Array.from({length:c.need},(_,i)=>`<i class="${i<c.need-c.hits?'on':''}"></i>`).join('');
+  const A=st==='won'?[['w-collect','pri big','Collect']]:st==='lost'?[['w-clear','pri','Okay']]:[['w-run','ghost','Run away'],st==='fight'?['w-hit','pri big','Hit!']:['w-fight','pri big','Fight!']];
+  $('#wAct').innerHTML=A.map(([a,k2,l])=>`<button class="btn ${k2}" data-act="${a}">${l}</button>`).join('');
+  const bn=S.wild.book[c.m]|0;$('#wJournal').textContent=st==='won'?'Monster journal: '+W.n+' beaten '+bn+(bn===1?' time.':' times.'):st==='appear'?'It may wander off if you wait too long.':'';
+  $('.wx').hidden=st==='won'||st==='lost'}
+ const tw=$('#wTimeWrap');tw.hidden=st!=='fight';
+ if(st==='fight'){const left=Math.max(0,c.until-Date.now()),sec=Math.ceil(left/1000);$('#wTime').style.width=(left/Math.max(1,c.until-c.fs)*100).toFixed(1)+'%';$('#wClock').textContent=Math.floor(sec/60)+':'+pad(sec%60)+' left to win'}}
+function checkWild(){const c=S.wild.cur,live=wildLive(c),o=$('#wild');
+ if(!o.hidden)renderWild();
+ $('#wildNag').hidden=!(live&&o.hidden);
+ const mine=c&&(c.src==='parent'||!c.dev||c.dev===DEV);
+ $('#wildNag').textContent=mine?'A wild monster is waiting! Tap to battle.':'A wild monster jumped out on another device. Tap to watch the battle.';
+ if(live&&mine&&o.hidden&&c.t0!==wildHid&&c.t0!==wildHere&&$('#celeb').hidden&&$('#modal').hidden&&$('#parentOv').hidden)setTimeout(()=>{const x=S.wild.cur;if($('#wild').hidden&&wildLive(x)&&x.t0!==wildHid&&x.t0!==wildHere)openWild()},60)}
+function renderJournal(){const B=S.wild.book;$('#journal').innerHTML=WILD.map((w,i)=>{const m=i+1,n=B[m]|0,g=B['g'+m]|0;return `<div class="jc${n?'':' lock'}">${wildArt(m,false,!n)}<b>${n?w.n:'???'}</b><span>${n?'Beaten '+n+(n===1?' time':' times'):'Not met yet'}</span>${g?`<em>Golden ×${g}</em>`:''}</div>`}).join('')}
+const pendCount=()=>S.vouchers.filter(v=>v.st==='pending').length+Object.keys(S.pendB).length+S.bosses.filter(b=>b.j&&!b.s[5]).length;
+function renderPend(){const n=pendCount(),d=$('#pDot');d.hidden=!n;d.textContent=n;$('#nag').hidden=!!S.pin;$('#clockNag').hidden=!clockBack()}
+function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild()}
+
+/* ---------- timer ---------- */
+let T={p:'full',run:false,st:0,el:0,ph:0,fin:false},tI=0,wake=null;
+const tEl=()=>T.el+(T.run?Date.now()-T.st:0);
+function tState(){const ms=PLANS[T.p].map(m=>m*60000),tot=ms.reduce((a,b)=>a+b,0),e=Math.min(tEl(),tot);let i=0,acc=0;while(i<3&&e>=acc+ms[i]){acc+=ms[i];i++}return{ms,tot,e,i,acc,left:Math.max(0,acc+ms[i]-e)}}
+function renderTimer(){const s=tState();
+ $('#tPhase').textContent=T.fin?'Quest complete!':PH[s.i][0];$('#tDesc').textContent=T.fin?'Now log what you practiced to collect your XP.':PH[s.i][1];
+ const sec=T.fin?0:Math.ceil(s.left/1000);$('#tClock').textContent=Math.floor(sec/60)+':'+pad(sec%60);
+ let acc=0;$('#tBar').innerHTML=s.ms.map((m,i)=>{const f=Math.max(0,Math.min(1,(s.e-acc)/m));acc+=m;return `<div style="flex:${m}"><b><i style="width:${(f*100).toFixed(1)}%;background:${PH[i][2]}"></i></b><span>${PH[i][3]} ${m/60000}m</span></div>`}).join('');
+ $('#tGo').textContent=T.run?'Pause':T.fin?'Start again':tEl()>0?'Resume':'Start quest';
+ $$('[data-act=plan]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===T.p)))}
+function lock(){try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
+function rel(){try{wake&&wake.release();wake=null}catch(e){}}
+function tick(){const s=tState();
+ if(s.i!==T.ph){T.ph=s.i;if(T.run){SND.chime();toast(PH[s.i][0]+' begins!')}}
+ if(!T.fin&&tEl()>0&&s.e>=s.tot){T.run=false;T.el=s.tot;T.fin=true;clearInterval(tI);rel();if(T.sk)toast('Timer finished.');else{SND.fanfare();confetti(60);toast('Practice quest complete! Log your quests to collect XP.')}}
+ renderTimer()}
+
+/* ---------- parent corner ---------- */
+let unlocked=0,lkT=0;
+let lk=(()=>{try{return JSON.parse(localStorage.getItem('apq-lock'))||{n:0,u:0}}catch(e){return{n:0,u:0}}})();
+const setLK=()=>{try{localStorage.setItem('apq-lock',JSON.stringify(lk))}catch(e){}};
+const isUnlocked=()=>unlocked>0&&Date.now()-unlocked<180000;
+const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+', '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+const fmtWait=s=>{const n=s<60?s:Math.ceil(s/60),u=s<60?'second':'minute';return n+' '+u+(n===1?'':'s')};
+const shopRow=it=>`<div class="frow se" data-id="${esc(it.id)}"><input class="seN" maxlength="80" value="${esc(it.n)}" aria-label="Reward name"><input class="seC" type="number" min="1" value="${+it.c||1}" aria-label="Coin price"><button class="ib" data-act="pp-shop-rm" aria-label="Remove reward">×</button></div>`;
+function renderParent(){const B=$('#pBody');clearTimeout(lkT);
+ if(!S.pin){B.innerHTML='<p><b>Grown-ups only.</b> Pick a 4-digit code '+esc(S.name||'your player')+' doesn\'t know. You\'ll use it to approve rewards, badges and final boss battles.</p><label for="pinNew">New parent code</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><label for="pinNew2">Type it again</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><div class="mact"><button class="btn pri" data-act="pp-setpin">Save code</button></div>';return}
+ if(!isUnlocked()){unlocked=0;const wait=Math.ceil((lk.u-Date.now())/1000);
+  B.innerHTML=`<p>Enter the parent code to continue.</p><label for="pinIn">Parent code</label><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"${wait>0?' disabled':''}><p class="err" id="pinErr">${wait>0?'Too many tries. Try again in '+fmtWait(wait)+'.':''}</p><div class="mact"><button class="btn pri" data-act="pp-unlock"${wait>0?' disabled':''}>Unlock</button></div>`;
+  if(wait>0)lkT=setTimeout(()=>{if(!$('#parentOv').hidden)renderParent()},Math.min(wait,30)*1000);else setTimeout(()=>{const i=$('#pinIn');if(i)i.focus()},40);return}
+ const pt=S.vouchers.filter(v=>v.st==='pending'),pb=Object.keys(S.pendB).map(id=>BADGES.find(x=>x.id===id)).filter(Boolean),pf=S.bosses.filter(x=>x.j&&!x.s[5]);
+ const appr=[...pt.map(v=>`<li><span>Ticket: ${esc(v.n)}<em>${fmt(v.c)} coins · ${when(v.t)}</em></span><button class="btn pri sm" data-act="pp-given" data-id="${esc(v.id)}">Given</button><button class="btn ghost sm" data-act="pp-refund" data-id="${esc(v.id)}">Refund</button></li>`),
+  ...pb.map(bd=>`<li><span>Badge: ${bd.n}<em>${bd.d} · asked ${when(S.pendB[bd.id])}</em></span><button class="btn pri sm" data-act="pp-badge-ok" data-id="${bd.id}">Approve · +50 XP</button><button class="btn ghost sm" data-act="pp-badge-no" data-id="${bd.id}">Not yet</button></li>`),
+  ...pf.map(x=>`<li><span>Final battle: ${esc(x.n)}<em>A polished performance · asked ${when(x.j)}</em></span><button class="btn pri sm" data-act="pp-boss-ok" data-b="${esc(x.id)}">Defeated · +150 XP</button><button class="btn ghost sm" data-act="pp-boss-no" data-b="${esc(x.id)}">Not yet</button></li>`)];
+ const recent=S.log.slice(-40).reverse(),fut=S.log.filter(e=>e.t>Date.now()+SKEW).length,ahead=S.maxT>Date.now()+SKEW,behind=clockBack();
+ const clk=(fut||ahead||behind)?`<h3>Clock warning</h3><p>${behind?"This device's clock is earlier than the last quest, so quests are paused here.":'Some activity is dated in the future'+(fut?' ('+fut+' '+(fut===1?'entry':'entries')+')':'')+'. That usually means the device date was changed to get extra turns.'}</p><div class="row"><button class="btn pri sm" data-act="pp-clock-fix">Remove future activity and unlock</button><button class="btn ghost sm" data-act="pp-clock-ok">The clock is right, just unlock</button></div>`:'';
+ B.innerHTML=`${clk}<h3>Waiting for your okay</h3>${appr.length?'<ul class="plist">'+appr.join('')+'</ul>':'<p class="muted">Nothing waiting right now.</p>'}
+ <h3>Recent activity</h3><p class="muted small">Each entry shows when it was logged, so a burst of taps is easy to spot. Remove anything that didn't really happen.</p>
+ ${recent.length?'<ul class="plist act">'+recent.map(e=>`<li><span>${esc(e.l)}<em>${when(e.t)} · ${e.x>=0?'+':''}${e.x} XP</em></span>${['quest','side','bonus','wild','back'].includes(e.k)?`<button class="btn ghost sm" data-act="pp-rm" data-id="${esc(e.id)}">Remove</button>`:''}</li>`).join('')+'</ul>':'<p class="muted">No activity yet.</p>'}
+ <h3>Wild monsters</h3><p class="muted small">Hear her practicing? Send a surprise battle to her screen. It doesn't count toward her 2 a day.</p><div class="row"><button class="btn pri sm" data-act="pp-wild">Send a wild monster</button></div>
+ <h3>Award bonus XP</h3><p class="muted small">For a great lesson, a recital or a fix. A negative number corrects a mistake.</p>
+ <div class="frow"><input id="bxAmt" type="number" inputmode="numeric" value="25" aria-label="XP amount"><input id="bxWhy" maxlength="60" placeholder="Reason, such as Great lesson" aria-label="Reason"><button class="btn pri" data-act="pp-award">Award</button></div>
+ <h3>Daily goal and limit</h3><p class="muted small">The limit caps XP from the quest list each day. Bingo, bosses, badges, the d20 and monthly challenges are extra.</p>
+ <div class="frow"><label class="fl">Daily goal<input id="goalIn" type="number" min="5" max="500" value="${S.goal}"></label><label class="fl">Daily limit<input id="capIn" type="number" min="20" max="1000" value="${S.cap}"></label><button class="btn" data-act="pp-goal" style="align-self:end">Save</button></div>
+ <h3>Reward shop</h3><p class="muted small">Name and coin price for each treasure. She earns 1 coin per 20 XP. Steady practice, 5 days a week, comes to about 140–150 coins (about $35–40) a month.</p>
+ <div id="shopEd" style="display:grid;gap:8px">${shop().map(shopRow).join('')}</div>
+ <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>
+ ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on her iPad or your phone, then tap Share, Add to Home Screen. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div><div class="qr" id="famQR"></div>`:''}
+ <h3>Parent code</h3><div class="frow"><input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off" aria-label="New parent code"><button class="btn" data-act="pp-setpin">Change code</button></div>
+ <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`;
+ if(window.__pqQR&&$('#famQR'))window.__pqQR($('#famQR'),window.__pqLink())}
+
+/* ---------- events ---------- */
+let rolling=false;
+const PP_OPEN=['pp-close','pp-unlock','pp-setpin'];
+const findBoss=id=>S.bosses.find(x=>x.id===id);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;ac();const a=b.dataset.act;
+ if(a.startsWith('pp-')&&!PP_OPEN.includes(a)){if(!isUnlocked()){unlocked=0;renderParent();return}unlocked=Date.now()}
+ switch(a){
+ case 'tab':{const v=b.dataset.v;if(location.hash!=='#'+v)location.hash=v;show(v);window.scrollTo(0,0);break}
+ case 'q':{const q=QUESTS.find(x=>x.id===b.dataset.id);if(!q)break;const k=dkey(),mx=QMAX[q.id]||2,n=S.log.filter(x=>x.k==='quest'&&x.q===q.id&&x.d===k).length;
+  if(n>=mx){SND.soft();toast(mx===1?'Warm-ups count once a day. Pick another quest!':'That quest counts '+mx+' times a day. Try a different one!');break}
+  if(questXP(k)+q.x>S.cap){SND.soft();toast("Epic practice! You've reached today's "+S.cap+' XP limit from quests. Rest those fingers.');break}
+  const id=uid(),wb=welcomeDue();if(!act(()=>addLog('quest',q.id,q.n,q.x,id)))break;if(wb)welcomeBack();SND.quest();floatXP(b,'+'+q.x+' XP');toast('Logged: '+q.n,{label:'Undo',fn:()=>{if(act(()=>rmLog(id)))SND.soft()}});maybeWild();break}
+ case 'rm':{const en=S.log.find(x=>x.id===b.dataset.id);if(!en||en.d!==dkey())break;if(!act(()=>rmLog(en.id)))break;SND.soft();toast('Removed: '+en.l,{label:'Undo',fn:()=>act(()=>{if(!S.log.some(x=>x.id===en.id))S.log.push(en)})});break}
+ case 'roll':{const k=dkey();if(rolling)break;if(S.roll&&S.roll.d===k){toast('You already rolled today. A new side quest waits tomorrow!');break}
+  const n=1+Math.floor(Math.random()*20);rolling=true;
+  const fin=()=>{rolling=false;act(()=>{S.roll={d:k,n,done:false}});if(n===20){SND.fanfare();confetti(60);toast('Natural 20! Critical hit for double XP!')}else SND.chime()};
+  if(reduce()){fin();break}
+  const d=$('#d20');d.classList.add('spin');$('#dOut').innerHTML='<p class="dk">Rolling…</p>';let i=0;const iv=setInterval(()=>{$('#dNum').textContent=1+Math.floor(Math.random()*20);SND.dice();if(++i>14){clearInterval(iv);d.classList.remove('spin');fin()}},60);break}
+ case 'side-done':{const r=S.roll;if(!r||r.done||r.d!==dkey())break;const x=r.n===20?30:15,wb=welcomeDue();if(!act(()=>{S.roll.done=true;addLog('side','d'+r.n,'Side quest: '+sideFor(r.d,r.n),x)}))break;if(wb)welcomeBack();SND.quest();floatXP(b,'+'+x+' XP');maybeWild();break}
+ case 'theater':{const k=dkey(),on=S.theater.includes(k);
+  if(!on){const m=dkey(monday()),e2=dkey(addDays(monday(),6));if(S.theater.filter(t=>t>=m&&t<=e2).length>=3){SND.soft();toast('3 theater days a week max. Break a leg!');break}}
+  act(()=>{const i=S.theater.indexOf(k);if(i>=0)S.theater.splice(i,1);else{S.theater.push(k);S.theater=S.theater.slice(-120)}});SND.soft();if(!on)toast('Break a leg tonight! Your streak is safe.');break}
+ case 'm+':case 'm-':{const now=new Date(),k=dkey(now),mk=mkey(now),s=SEASONS[now.getMonth()],had=!!findLog('month',mk),tn=S.mt.d===k?S.mt.n:0,up=a==='m+';
+  if(up&&tn>=2){SND.soft();toast('2 taps a day max on the monthly challenge. Keep going tomorrow!');break}
+  if(!up&&tn<=0){SND.soft();toast("Only today's taps can be undone.");break}
+  if(!act(()=>{const c=Math.max(0,(S.months[mk]|0)+(up?1:-1));S.months[mk]=c;S.mt={d:k,n:Math.max(0,(S.mt.d===k?S.mt.n:0)+(up?1:-1))};const has=findLog('month',mk);if(c>=s.t&&!has)addLog('month',mk,'Monthly challenge: '+s.n,100);if(c<s.t&&has)rmLog(has.id)}))break;
+  if(!had&&findLog('month',mk))celebrate('Monthly challenge complete',s.n+' conquered!',"+100 XP for finishing this month's challenge.",crest('star',true,true));else SND.soft();break}
+ case 'bingo':{const i=+b.dataset.i;if(i===12)break;const w=wkey(),k=dkey(),cur=S.bingo.w===w?S.bingo:{w,m:[12],d:{}},on=cur.m.includes(i);
+  if(on&&cur.d[i]!==k){SND.soft();toast('Squares from earlier days are locked in.');break}
+  if(!on&&Object.values(cur.d).filter(v=>v===k).length>=4){SND.soft();toast("That's 4 squares today, the daily max. Save the rest for tomorrow!");break}
+  const cnt=()=>S.log.filter(x=>x.k==='bingo'&&String(x.q).startsWith(w+':')).length,before=cnt();
+  if(!act(()=>{if(S.bingo.w!==w)S.bingo={w,m:[12],d:{}};const m=S.bingo.m,d=S.bingo.d,j=m.indexOf(i);if(j>=0){m.splice(j,1);delete d[i]}else{m.push(i);d[i]=k}reconcileBingo()}))break;
+  if(cnt()>before){if(findLog('bingo',w+':all')&&S.bingo.m.length===25)celebrate('Piano bingo','Blackout!','Every square on the board. +100 XP!',crest('star',true,true));else{const last=S.log.filter(x=>x.k==='bingo').slice(-1)[0];SND.fanfare();confetti(50);toast(last&&last.x===0?'BINGO! This week\'s line bonus is maxed, but it still counts toward a blackout.':'BINGO! +50 XP')}}else SND.soft();break}
+ case 'stage':{const id=b.dataset.b,i=+b.dataset.s,bo=findBoss(id);if(!bo)break;const k=dkey(),nx=bo.s.indexOf(0);
+  if(bo.s[i]){if(i===5){toast('A judge approved this battle, so it stays won.');break}
+   if(i!==bo.s.lastIndexOf(1)||bo.d[i]!==k){SND.soft();toast("Earlier stages are locked in. Only today's stage can be undone.");break}
+   act(()=>{const o=findBoss(id);o.s[i]=0;o.d[i]='';reconBoss(o)});SND.soft();break}
+  if(i!==nx){SND.soft();toast('Beat Stage '+(nx+1)+' first!');break}
+  if(i===5){if(bo.j){toast('Your final battle is already waiting for a judge.');break}
+   modal({title:'Ready for the final battle?',body:`<p>Play ${esc(bo.n)} for a parent or teacher, or show them a polished recording. They judge it in the Parent corner, and a win is worth 150 XP.</p>`,actions:[{label:'Not yet',cls:'ghost'},{label:'Ask for a judge',cls:'pri',fn:()=>{act(()=>{const o=findBoss(id);if(o)o.j=Date.now()});SND.chime();toast('Judge requested! Time to perform.')}}]});break}
+  if(bo.d.includes(k)||bo.d.includes(dkey(addDays(new Date(),-1)))){SND.soft();toast('One stage every other day. Bosses take time to defeat, so come back '+(bo.d.includes(k)?'the day after tomorrow!':'tomorrow!'));break}
+  act(()=>{const o=findBoss(id);o.s[i]=1;o.d[i]=k;reconBoss(o)});SND.quest();floatXP(b,'Stage '+(i+1)+'!');break}
+ case 'boss-rm':{const id=b.dataset.b,bo=findBoss(id);if(!bo)break;modal({title:'Remove this boss?',body:`<p>${esc(bo.n)} and its stage progress will be removed. Any XP already earned stays.</p>`,actions:[{label:'Keep it',cls:'ghost'},{label:'Remove',cls:'pri',fn:()=>{act(()=>{S.bosses=S.bosses.filter(x=>x.id!==id)})}}]});break}
+ case 'badge':{const bd=BADGES.find(x=>x.id===b.dataset.id);if(!bd)break;
+  if(S.badges[bd.id]){modal({title:bd.n,body:`<div class="mcrest">${crest(bd.g,true)}</div><p>Earned on ${new Date(S.badges[bd.id]).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}.</p>`});break}
+  if(S.pendB[bd.id]){modal({title:bd.n,body:`<div class="mcrest">${crest(bd.g,false)}</div><p>Waiting for a parent to approve. Show them what you did!</p>`,actions:[{label:'Cancel request',cls:'ghost',fn:()=>{act(()=>{delete S.pendB[bd.id]})}},{label:'Okay',cls:'pri'}]});break}
+  modal({title:'Claim '+bd.n+'?',body:`<div class="mcrest">${crest(bd.g,true)}</div><p>${bd.d}.</p><p class="muted small">A parent approves badges, then you get 50 XP.</p>`,actions:[{label:'Not yet',cls:'ghost'},{label:'Ask a parent to approve',cls:'pri',fn:()=>{act(()=>{S.pendB[bd.id]=Date.now()});SND.chime();toast('Request sent! Show a parent what you did.')}}]});break}
+ case 'buy':{const it=shop().find(x=>x.id===b.dataset.id);if(!it)break;if(coins()<it.c){toast('Not enough coins yet.');break}
+  modal({title:'Redeem this treasure?',body:`<p class="pz">${esc(it.n)}</p><p>This costs <b>${fmt(it.c)}</b> coins. You'll have ${fmt(coins()-it.c)} left.</p>`,actions:[{label:'Cancel',cls:'ghost'},{label:'Redeem',cls:'pri',fn:()=>{if(coins()<it.c)return;if(!act(()=>{S.vouchers.push({id:uid(),n:it.n,c:it.c,t:Date.now(),st:'pending'})}))return;SND.coin();confetti(40);toast('Ticket added. Show a parent to claim it!')}}]});break}
+ case 'prize-edit':modal({title:'Grand Maestro prize',body:`<label for="prizeIn">The prize you'll earn at 10,000 XP</label><input id="prizeIn" maxlength="80" value="${esc(S.milestone)}" placeholder="Musical tickets, a LEGO set, a day trip…">`,actions:[{label:'Cancel',cls:'ghost'},{label:'Save prize',cls:'pri',fn:()=>{const v=$('#prizeIn').value.trim().slice(0,80);act(()=>{S.milestone=v})}}]});break;
+ case 't-go':{if(T.fin)T={p:T.p,run:false,st:0,el:0,ph:0,fin:false};
+  if(T.run){T.el=tEl();T.run=false;clearInterval(tI);rel()}else{T.st=Date.now();T.run=true;T.ph=tState().i;clearInterval(tI);tI=setInterval(tick,500);SND.chime();lock()}renderTimer();break}
+ case 't-skip':{if(T.fin)break;const s=tState();T.sk=true;T.el=s.acc+s.ms[s.i];if(T.run)T.st=Date.now();tick();break}
+ case 't-stop':{clearInterval(tI);rel();T={p:T.p,run:false,st:0,el:0,ph:0,fin:false};renderTimer();break}
+ case 'plan':{if(b.dataset.p===T.p)break;if(T.run||(tEl()>0&&!T.fin)){toast('Reset the timer to switch lengths.');break}T={p:b.dataset.p,run:false,st:0,el:0,ph:0,fin:false};renderTimer();break}
+ case 'w-open':openWild();break;
+ case 'w-hide':{const c=S.wild.cur;wildHid=c?c.t0:0;$('#wild').hidden=true;clearInterval(wI);checkWild();break}
+ case 'w-fight':{const c=S.wild.cur;if(!wildLive(c)||c.fight){renderWild();break}const now=Date.now();act(()=>{const x=S.wild.cur;x.fight=true;x.fs=now;x.last=now;x.until=now+(x.need*90+60)*1000});SND.chime();break}
+ case 'w-hit':{const c=S.wild.cur;if(!c||c.won||!c.fight)break;if(wildExpired(c)){renderWild();break}const now=Date.now();
+  if(now-c.last<WGAP){SND.soft();toast('Whoa, too fast! Really play it, then tap Hit.');break}
+  const W=WILD[c.m-1],nm=(c.r==='epic'?'Golden ':'')+W.n,rew=WREW[c.r];
+  if(!act(()=>{const x=S.wild.cur;x.hits++;x.last=now;if(x.hits>=x.need){x.won=true;addLog('wild','w'+x.t0,'Wild battle: '+nm,rew);const key=String(x.m);S.wild.book[key]=(S.wild.book[key]|0)+1;if(x.r==='epic')S.wild.book['g'+key]=(S.wild.book['g'+key]|0)+1}}))break;
+  SND.hit();const mon=$('#wMon');if(!reduce()){mon.classList.remove('hit');void mon.offsetWidth;mon.classList.add('hit')}floatXP(mon,S.wild.cur.won?'+'+rew+' XP':'Hit!');
+  if(S.wild.cur.won){SND.fanfare();confetti(c.r==='epic'?120:70)}break}
+ case 'w-run':{if(!S.wild.cur)break;if(act(()=>{S.wild.cur=null})){SND.soft();toast('You slipped away. Another wild monster may jump out later!')}break}
+ case 'w-collect':case 'w-clear':act(()=>{S.wild.cur=null});break;
+ case 'pp-wild':{if(wildLive(S.wild.cur)){toast('A wild monster is already out there.');break}if(!spawnWild('parent'))break;$('#parentOv').hidden=true;unlocked=0;toast('A wild '+WILD[S.wild.cur.m-1].n+' is on its way to her screen!',{label:'Show it here',fn:()=>{wildHere=0;openWild()}});break}
+ case 'mute':muted=!muted;try{localStorage.setItem('apq-mute',muted?'1':'0')}catch(err){}renderMute();if(!muted)SND.soft();break;
+ case 'parent':$('#parentOv').hidden=false;renderParent();break;
+ case 'pp-copy':{const i=$('#famLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Family link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
+ case 'pp-close':$('#parentOv').hidden=true;unlocked=0;break;
+ case 'c-close':$('#celeb').hidden=true;break;
+ case 'pp-unlock':{if(lk.u>Date.now()){renderParent();break}const v=$('#pinIn').value.trim();
+  if(v===S.pin){lk={n:0,u:0};setLK();unlocked=Date.now();renderParent()}
+  else{lk.n++;if(lk.n>=3)lk.u=Date.now()+60000*2**(lk.n-3);setLK();SND.soft();renderParent();if(lk.u<=Date.now())$('#pinErr').textContent="That code doesn't match."}break}
+ case 'pp-setpin':{if(S.pin&&!isUnlocked()){renderParent();break}const v=$('#pinNew').value.trim(),v2=$('#pinNew2')?$('#pinNew2').value.trim():v;
+  if(!/^\d{4}$/.test(v)){toast('Use exactly 4 digits.');break}if(v!==v2){toast("The two codes don't match.");break}
+  act(()=>{S.pin=v},{parent:true});unlocked=Date.now();renderParent();toast('Parent code saved.');break}
+ case 'pp-given':case 'pp-refund':{const id=b.dataset.id;act(()=>{const v=S.vouchers.find(x=>x.id===id);if(v)v.st=a==='pp-given'?'given':'refunded'},{parent:true});renderParent();toast(a==='pp-given'?'Marked as given.':'Coins refunded.');break}
+ case 'pp-badge-ok':{const bd=BADGES.find(x=>x.id===b.dataset.id);if(!bd||!S.pendB[bd.id])break;act(()=>{delete S.pendB[bd.id];if(!S.badges[bd.id]){S.badges[bd.id]=Date.now();addLog('badge',bd.id,'Badge: '+bd.n,50)}},{parent:true});renderParent();celebrate('Badge approved',bd.n,bd.d+'. +50 XP!',crest(bd.g,true));break}
+ case 'pp-badge-no':{const id=b.dataset.id;act(()=>{delete S.pendB[id]},{parent:true});renderParent();break}
+ case 'pp-boss-ok':{const id=b.dataset.b,bo=findBoss(id);if(!bo)break;act(()=>{const o=findBoss(id);if(!o)return;o.s=[1,1,1,1,1,1];o.d[5]=dkey();delete o.j;reconBoss(o)},{parent:true});renderParent();celebrate('Boss battle','Boss defeated!',bo.n+' has fallen. +150 XP!',monster(id,true));break}
+ case 'pp-boss-no':{const id=b.dataset.b;act(()=>{const o=findBoss(id);if(o)delete o.j},{parent:true});renderParent();break}
+ case 'pp-clock-fix':{act(undoFuture,{parent:true});renderParent();toast('Future activity removed. Quests are unlocked.');break}
+ case 'pp-clock-ok':{act(()=>{S.maxT=Date.now()},{parent:true});renderParent();toast('Unlocked.');break}
+ case 'pp-rm':{const id=b.dataset.id;act(()=>rmLog(id),{parent:true});renderParent();break}
+ case 'pp-award':{const amt=Math.round(+$('#bxAmt').value);if(!amt){toast('Enter an XP amount.');break}const why=($('#bxWhy').value.trim()||'Bonus from a parent').slice(0,60);act(()=>addLog('bonus','p',why,amt),{parent:true});renderParent();if(amt>0){SND.coin();toast('+'+amt+' XP awarded: '+why)}else toast(amt+' XP correction saved.');break}
+ case 'pp-goal':{const g=Math.round(+$('#goalIn').value),c=Math.round(+$('#capIn').value);if(!(g>=5&&g<=500)){toast('Pick a goal from 5 to 500 XP.');break}if(!(c>=20&&c<=1000)){toast('Pick a limit from 20 to 1,000 XP.');break}const cc=Math.max(c,g);act(()=>{S.goal=g;S.cap=cc},{parent:true});renderParent();toast('Saved: goal '+g+' XP, limit '+cc+' XP.');break}
+ case 'pp-shop-add':$('#shopEd').insertAdjacentHTML('beforeend',shopRow({id:uid(),n:'',c:50}));$('#shopEd .se:last-child .seN').focus();break;
+ case 'pp-shop-rm':b.closest('.se').remove();break;
+ case 'pp-shop-save':{const items=$$('#shopEd .se').map(r=>({id:r.dataset.id||uid(),n:r.querySelector('.seN').value.trim().slice(0,80),c:Math.max(1,Math.round(+r.querySelector('.seC').value)||1)})).filter(x=>x.n);act(()=>{S.shop=items},{parent:true});renderParent();toast('Reward shop saved.');break}
+ case 'pp-shop-reset':act(()=>{S.shop=null},{parent:true});renderParent();toast('Default shop restored.');break;
+ }});
+$('#bossForm').addEventListener('submit',e=>{e.preventDefault();ac();const v=$('#bossName').value.trim().slice(0,60);if(!v)return;
+ if(S.bosses.filter(x=>!x.s.every(Boolean)).length>=6){SND.soft();toast("You're already battling 6 bosses. Defeat one first!");return}
+ act(()=>{S.bosses.unshift({id:uid(),n:v,s:[0,0,0,0,0,0],d:['','','','','',''],t:Date.now()})});$('#bossName').value='';SND.fanfare();toast('A wild '+v+' appears!')});
+$$('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o){if(o.id==='wild'&&S.wild.cur)wildHid=S.wild.cur.t0;o.hidden=true;if(o.id==='parentOv')unlocked=false}}));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.wild.cur)wildHid=S.wild.cur.t0;if((e.metaKey||e.ctrlKey)&&/^[1-5]$/.test(e.key)&&$('#modal').hidden&&$('#parentOv').hidden){e.preventDefault();const v=VIEWS[+e.key-1];location.hash=v;show(v);window.scrollTo(0,0);return}if(e.key==='Escape'){$$('.ov').forEach(o=>{o.hidden=true});unlocked=false}
+ if(e.key==='Enter'&&e.target.id==='pinIn'){e.preventDefault();$('[data-act=pp-unlock]').click()}
+ if(e.key==='Enter'&&e.target.id==='prizeIn'){e.preventDefault();const b=$$('#mActions .btn.pri')[0];if(b)b.click()}});
+addEventListener('claude:export',e=>{if(e.detail&&e.detail.setRows)e.detail.setRows('#logList',S.log.slice().reverse().map(l=>({Date:l.d,Activity:String(l.l),XP:String(l.x)})))});
+
+const VIEWS=['quest','bingo','bosses','badges','vault'];
+function show(v){if(!VIEWS.includes(v))v='quest';$$('.view').forEach(s=>{s.hidden=s.id!=='v-'+v});$('#mini').hidden=v==='quest';$$('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));if(v==='quest')requestAnimationFrame(renderMap)}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+addEventListener('resize',()=>renderMap());
+
+/* ---------- boot ---------- */
+{const r=rng(11),g=$('#stars');let h='';for(let i=0;i<90;i++){const x=r()*1000,y=r()*330,s=.6+r()*1.6;if(Math.hypot(x-120,y-92)<62)continue;h+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${s.toFixed(1)}"${i%6===0?' class="tw"':''}/>`}g.innerHTML=h}
+$('#quests').innerHTML=QUESTS.map(q=>`<button class="qb" data-act="q" data-id="${q.id}"><span class="qn">${q.n}</span><span class="qx">+${q.x} XP</span><span class="qc" id="qc-${q.id}"></span></button>`).join('');
+let lastDay=dkey();
+function start(d){d=d||{};loadLocal();
+ if(d.S){const h=norm(d.S);if(h.updatedAt>S.updatedAt)S=h}
+ if(d.T&&PLANS[d.T.p]){T=Object.assign(T,d.T);if(T.run){T.st=Date.now();tI=setInterval(tick,500)}}
+ show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();
+ if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S:{...S,pin:''},T:{...T,el:tEl(),st:0}}));
+ setInterval(()=>{if(dkey()!==lastDay){lastDay=dkey();render()}},60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dkey()!==lastDay){lastDay=dkey();render()}if(T.run)renderTimer();renderPend()}})}
+const H=window.claude&&window.claude.hot;
+if(H&&H.ready)H.ready(start);else start(H&&H.data);
+}
+</script>
+<script type="module" src="cloud.js"></script>
+</body>
+</html>
