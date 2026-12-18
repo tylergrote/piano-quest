@@ -2,6 +2,10 @@
 // The game itself only calls window.claude.use('db') (set up in index.html); this file answers that call.
 import { firebaseConfig } from './firebase-config.js';
 
+// Which game this copy is. Family documents say which game they belong to (no 'app' means piano, the first game).
+const APP = 'piano';
+const FAMILY = 'pq-family';
+
 const $ = s => document.querySelector(s);
 const KEY_OK = k => /^[A-Za-z0-9_-]{24,64}$/.test(k || '');
 const familyLink = k => location.origin + location.pathname + '?f=' + k;
@@ -35,13 +39,25 @@ function firebase() {
 // The same shape the game already uses: doc().get / set / onSnapshot, with snap.exists, snap.data(), snap.metadata.fromCache
 function adapter(F, fs, key) {
   const ref = F.doc(fs, 'families', key);
+  // A family link opened in the other game (a guitar link in Piano Quest, say) moves to its own game
+  // before this one shows or saves anything.
+  let checked = false;
+  const rerouted = s => {
+    if (checked || s.metadata.fromCache) return false;
+    checked = true;
+    const app = s.exists() ? (s.data().app || 'piano') : APP;
+    if (app === APP || !/^[a-z]{2,20}$/.test(app)) return false;
+    try { if (localStorage.getItem(FAMILY) === key) { if (window.__pqPrev) localStorage.setItem(FAMILY, window.__pqPrev); else localStorage.removeItem(FAMILY); } } catch (e) {}
+    location.replace(new URL('../' + app + '-quest/?f=' + encodeURIComponent(key), location.href).href);
+    return true;
+  };
   const wrap = s => ({ exists: s.exists(), data: () => s.data(), metadata: { fromCache: s.metadata.fromCache } });
   return { doc: () => ({
     get: async () => wrap(await F.getDoc(ref)),
     set: d => F.setDoc(ref, d),
     // includeMetadataChanges: also tell the game when a cached copy is confirmed by the server,
     // even if nothing in it changed. Without it the game can wait forever for that confirmation.
-    onSnapshot: (cb, err) => F.onSnapshot(ref, { includeMetadataChanges: true }, s => cb(wrap(s)), err)
+    onSnapshot: (cb, err) => F.onSnapshot(ref, { includeMetadataChanges: true }, s => { if (!rerouted(s)) cb(wrap(s)); }, err)
   }) };
 }
 
@@ -82,10 +98,10 @@ function setup() {
       const { F, fs } = await firebase();
       const k = newKey();
       await Promise.race([
-        F.setDoc(F.doc(fs, 'families', k), { v: 2, name, updatedAt: Date.now() }),
+        F.setDoc(F.doc(fs, 'families', k), { v: 2, name, app: APP, updatedAt: Date.now() }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))
       ]);
-      localStorage.setItem('pq-family', k);
+      localStorage.setItem(FAMILY, k);
       const link = familyLink(k);
       $('#suStep1').hidden = true; $('#suStep2').hidden = false;
       $('#suLink').value = link; $('#suGo').dataset.href = link;

@@ -44,3 +44,5 @@ To add another device later, open **Parent corner → Add a device** for the lin
 - **Firestore:** production mode, with the rules from `firestore.rules` published.
 
 Hosting is GitHub Pages (main branch, root folder). The free tiers of GitHub Pages and Firebase cover this easily.
+
+[Guitar Quest](https://github.com/tylergrote/guitar-quest) runs on this same engine, website and Firebase project. Its family documents say `app: "guitar"` (Piano Quest's say `app: "piano"`, or nothing for the first family). Each game keeps its own storage and offline cache, and a family link opened in the wrong game moves to the right one.

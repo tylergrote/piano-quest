@@ -15,7 +15,7 @@
 <script>
 /* Family link: ?f=<key> picks which family's game this device plays. Kept in the address so Add to Home Screen keeps it. */
 (()=>{const ok=k=>/^[A-Za-z0-9_-]{24,64}$/.test(k||'');let k=null;
- try{const u=new URL(location.href);k=u.searchParams.get('f');if(ok(k))localStorage.setItem('pq-family',k);else{k=localStorage.getItem('pq-family');if(ok(k)){u.searchParams.set('f',k);history.replaceState(null,'',u.pathname+u.search+u.hash)}}}catch(e){}
+ try{const u=new URL(location.href);k=u.searchParams.get('f');if(ok(k)){const p=localStorage.getItem('pq-family');if(ok(p)&&p!==k)window.__pqPrev=p;localStorage.setItem('pq-family',k)}else{k=localStorage.getItem('pq-family');if(ok(k)){u.searchParams.set('f',k);history.replaceState(null,'',u.pathname+u.search+u.hash)}}}catch(e){}
  window.__pqKey=ok(k)?k:null;
  window.__dbReady=new Promise(r=>{window.__resolveDb=r});
  window.claude={use:n=>n==='db'?window.__dbReady:Promise.resolve(null)};})();
