@@ -1,8 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // One document per family. Its id is the long random key in the family link,
-    // so only devices that were given the link can read or write it. Listing is not allowed.
+    // One document per family. A device can read and write only the family
+    // whose long random ID it already knows; listing or deleting is not allowed.
     match /families/{fid} {
       allow get, create, update: if request.auth != null && fid.size() >= 24;
     }
