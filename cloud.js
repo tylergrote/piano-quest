@@ -17,9 +17,10 @@ function firebase() {
     const F = await import('./vendor/firebase.js');
     const app = F.initializeApp(firebaseConfig);
     const auth = F.getAuth(app);
-    let fs;
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
-    catch (e) { fs = F.initializeFirestore(app, {}); }
+    // Memory cache only. The game keeps its own offline copy (localStorage) and re-sends changes when back online.
+    // Firestore's IndexedDB cache let an earlier copy of the page (setup screen, back/forward cache, a second tab)
+    // hold the connection, so the game sat on "offline" with live data a tap away.
+    const fs = F.initializeFirestore(app, {});
     // Anonymous sign-in: no account for the player. A device that signed in before stays signed in offline.
     await new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('auth-timeout')), 12000);

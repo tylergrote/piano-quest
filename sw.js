@@ -1,6 +1,6 @@
 // Offline support: serve the app from the cache and refresh it in the background.
 // Change VERSION on each release so old files are cleared.
-const VERSION = 'pq-2026-12-17b';
+const VERSION = 'pq-2026-12-17c';
 const ART = ['map-bg.webp','hero.png','crest.png','coin.png','chest.png','d20.png',
   'lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png',
   ...[1,2,3,4,5,6].flatMap(n => [`boss-${n}.png`, `boss-${n}-down.png`]),
