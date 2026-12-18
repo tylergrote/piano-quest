@@ -39,7 +39,9 @@ function adapter(F, fs, key) {
   return { doc: () => ({
     get: async () => wrap(await F.getDoc(ref)),
     set: d => F.setDoc(ref, d),
-    onSnapshot: (cb, err) => F.onSnapshot(ref, s => cb(wrap(s)), err)
+    // includeMetadataChanges: also tell the game when a cached copy is confirmed by the server,
+    // even if nothing in it changed. Without it the game can wait forever for that confirmation.
+    onSnapshot: (cb, err) => F.onSnapshot(ref, { includeMetadataChanges: true }, s => cb(wrap(s)), err)
   }) };
 }
 
