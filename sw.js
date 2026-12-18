@@ -1,8 +1,8 @@
 // Offline support: serve the app from the cache and refresh it in the background.
 // Change VERSION on each release so old files are cleared. Only this game's caches (pq-) are touched:
 // Guitar Quest lives on the same website and keeps its own (gq-).
-const VERSION = 'pq-2026-12-18b';
-const ART = ['map-bg.webp','av-a.png','av-b.png','av-c.png','crest.png','coin.png','chest.png','d20.png',
+const VERSION = 'pq-2026-12-18c';
+const ART = ['map-bg.webp','av-a.png','av-b.png','av-c.png','mk-a.png','mk-b.png','mk-c.png','crest.png','coin.png','chest.png','d20.png',
   'lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png',
   ...[1,2,3,4,5,6].flatMap(n => [`boss-${n}.png`, `boss-${n}-down.png`]),
   ...['tempo','memory','detective','drama','composer','comeback','repertoire','recording','explorer'].map(b => `badge-${b}.png`)].map(f => 'art/' + f);

@@ -572,13 +572,13 @@ const svgImg=(href,x,y,w,h)=>{const i=document.createElementNS(NS,'image');i.set
 function placeArt(f){const u='art/'+f;
  if(f==='map-bg.webp'){const g=$('#mapArt');if(!g.firstChild)g.appendChild(svgImg(u,0,0,1000,580));return}
  const m=/^lm(\d)\.png$/.exec(f);if(m){const g=$('#lm'+m[1]+' .art');if(g&&!g.dataset.art){g.appendChild(svgImg(u,-90,-165,180,180));g.dataset.art='1'}return}
- if(/^av-[a-z]\.png$/.test(f)){setToken();return}
+ if(/^mk-[a-z]\.png$/.test(f)){setToken();return}
  const fill=(el,vb,w,h)=>{if(!el||el.dataset.art)return;el.setAttribute('viewBox',vb);el.insertBefore(svgImg(u,0,0,w,h),el.firstChild);el.dataset.art='1'};
  if(f==='crest.png')fill($('svg.crest'),'0 0 40 40',40,40);
  if(f==='chest.png')fill($('.vhero svg'),'0 0 100 100',100,100);
  if(f==='coin.png')fill($('#coins').parentNode.querySelector('svg'),'0 0 24 24',24,24);
  if(f==='d20.png')fill($('#d20 svg'),'0 0 100 100',100,100)}
-const ART_FILES=['map-bg.webp','av-a.png','av-b.png','av-c.png','lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png','crest.png','coin.png','chest.png','d20.png',
+const ART_FILES=['map-bg.webp','mk-a.png','mk-b.png','mk-c.png','lm0.png','lm1.png','lm2.png','lm3.png','lm4.png','lm5.png','lm6.png','crest.png','coin.png','chest.png','d20.png',
  ...[1,2,3,4,5,6].flatMap(n=>['boss-'+n+'.png','boss-'+n+'-down.png']),...['tempo','memory','detective','drama','composer','comeback','repertoire','recording','explorer'].map(b=>'badge-'+b+'.png')];
 let artT=0;
 function loadArt(){ART_FILES.forEach(f=>{const im=new Image();im.decoding='async';
@@ -678,7 +678,7 @@ const multi=()=>playerList().length>1;
 const liveSum=()=>{const x=xp();return{r:rankOf(x),L:levelOf(Math.max(0,x)),p:pendCount()}};
 const rankLine=p=>{const q=p.id===PID?liveSum():p.s;return q?RANKS[q.r].n+' · Level\u00a0'+q.L:'Ready to start'};
 function avHTML(p,c){return AVS.includes(p.av)?`<img class="${c}" src="art/av-${p.av}.png" alt="">`:`<span class="${c} avl" aria-hidden="true">${esc((p.n||'★')[0].toUpperCase())}</span>`}
-function setToken(){const t=$('#token'),b=t&&t.querySelector('.bob');if(!b)return;const f='av-'+me().av+'.png',old=b.querySelector('image');
+function setToken(){const t=$('#token'),b=t&&t.querySelector('.bob');if(!b)return;const f='mk-'+me().av+'.png',old=b.querySelector('image');
  if(old&&old.dataset.f===f)return;if(old)old.remove();delete t.dataset.art;
  if(ART[f]){const i=svgImg('art/'+f,-25,-25,50,50);i.dataset.f=f;b.appendChild(i);t.dataset.art='1'}}
 function renderPlayers(){const m=multi(),b=$('#whoBtn');if(!b)return;b.hidden=!m;const cr=$('.top .crest');if(cr)cr.toggleAttribute('hidden',m);
