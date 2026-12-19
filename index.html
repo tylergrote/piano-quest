@@ -451,6 +451,32 @@ button,.qb,.bq,.bd,.chk{touch-action:manipulation;-webkit-user-select:none;user-
 <style>
 .who{z-index:65;background:var(--sky)}
 #modal{z-index:45}
+#parentOv .mbox.wide{padding-top:0}
+#parentOv .th{position:sticky;top:0;z-index:3;background:var(--panel);padding:16px 0 6px;margin-bottom:-10px}
+.hubtop{position:sticky;top:var(--thh,58px);z-index:2;background:var(--panel);display:grid;gap:10px;padding:4px 0 12px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.kids{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px}.kids::-webkit-scrollbar{display:none}
+.kid{position:relative;display:flex;align-items:center;gap:8px;min-height:54px;padding:5px 16px 5px 5px;border-radius:999px;border:2px solid var(--line);background:var(--night);font-weight:800;font-size:16px;flex:none}
+.kid.on{border-color:var(--gold);background:var(--panel2);color:var(--gold)}
+.kav{width:42px;height:42px;object-fit:contain;flex:none}.kid .avl.kav{width:38px;height:38px;margin:2px;font-size:16px}
+.kdot{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--rose);color:#2a0d1c;font-size:12px;font-weight:900}
+.kid .kdot{position:absolute;top:-6px;right:-4px}
+.ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--night);border-radius:14px;padding:4px}
+.ptab{min-height:44px;border-radius:10px;border:0;background:none;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px}
+.ptab.on{background:var(--panel2);color:var(--gold)}
+.psec{display:grid;gap:10px;align-content:start}.psec>h3:first-child{margin-top:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.pprog{display:flex;gap:14px;align-items:center;background:var(--night);border-radius:16px;padding:12px 14px;margin-top:6px}
+.pprog b{display:block;font-size:19px}.pprog span{display:block;color:var(--muted);font-size:14px;font-weight:700;line-height:1.45}.pprog .pr1{color:var(--gold)}
+.pav2{width:60px;height:60px;flex:none;object-fit:contain}.pprog .avl.pav2{width:54px;height:54px;margin:3px;font-size:22px}
+#pBody .btn.sm{min-height:44px}
+.plist.appr li{padding:12px}.plist.act{max-height:none}
+.se{display:grid!important;grid-template-columns:1fr 88px 44px;align-items:center}.se input{min-width:0}
+@media (max-width:640px){
+ #parentOv{padding:0;place-items:stretch}
+ #parentOv .mbox.wide{width:100%;max-height:none;height:100%;border-radius:0;border:0;padding:0 16px calc(28px + env(safe-area-inset-bottom));animation:none}
+ #parentOv .th{padding-top:calc(12px + env(safe-area-inset-top))}
+ .ptab{font-size:14px}
+}
 .ttask{margin:12px 0 6px;padding:12px 14px;border-radius:16px;background:var(--panel2);display:grid;gap:8px}
 .ttask .tlab{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .ttask .tnow{font-size:18px;font-weight:700;line-height:1.35}
@@ -948,7 +974,7 @@ function renderTask(){const el=$('#tTask');if(!el)return;const s=tState(),k=dkey
  if(h!==taskSig){taskSig=h;el.innerHTML=h}}
 /* once a day per player on this device: say what today's practice looks like and start it */
 let nudged=false;
-function maybeNudge(t){t=t|0;if(nudged||PARENT_LINK)return;
+function maybeNudge(t){t=t|0;if(nudged||PARENT_LINK||!$('#parentOv').hidden&&isUnlocked())return;
  const busy=!$('#who').hidden||!$('#modal').hidden||!$('#parentOv').hidden||!$('#wild').hidden||!$('#celeb').hidden||(!ready&&!noDb);
  if(busy){if(t<10)setTimeout(()=>maybeNudge(t+1),1500);return}
  nudged=true;const k=dkey(),key=LSK+':nudge';let last='';try{last=localStorage.getItem(key)||''}catch(e){}
@@ -960,7 +986,15 @@ function maybeNudge(t){t=t|0;if(nudged||PARENT_LINK)return;
   actions:[{label:'Not now',cls:'ghost'},{label:'Start my practice',cls:'pri',fn:()=>{if(!T.run)$('#tGo').click();setTimeout(()=>{const c=$('#tGo').closest('.card');if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},80)}}]})}
 
 /* ---------- parent corner ---------- */
-let unlocked=0,lkT=0;
+let unlocked=0,lkT=0,ppTab='today',ppMore=false;
+/* switching kids from the Parent corner: the game reloads on that kid, and the corner reopens still unlocked (once, within seconds) */
+const HUBK=()=>'hub:'+window.__pqKey;
+function hubSwitch(id){if(id===PID)return;let o={};try{o=JSON.parse(sessionStorage.getItem(HUBK())||'{}')}catch(e){}
+ try{sessionStorage.setItem(HUBK(),JSON.stringify({t:Date.now(),tab:ppTab,back:o.back||PID}));sessionStorage.setItem(window.__pqWho,'1')}catch(e){}
+ pickPlayer(id)}
+function hubResume(){let o=null;try{o=JSON.parse(sessionStorage.getItem(HUBK())||'null')}catch(e){}
+ if(!o||!o.t||Date.now()-o.t>20000)return false;o.t=0;try{sessionStorage.setItem(HUBK(),JSON.stringify(o))}catch(e){}
+ unlocked=Date.now();ppTab=o.tab||'today';return true}
 let lk=(()=>{try{return JSON.parse(localStorage.getItem('apq-lock'))||{n:0,u:0}}catch(e){return{n:0,u:0}}})();
 const setLK=()=>{try{localStorage.setItem('apq-lock',JSON.stringify(lk))}catch(e){}};
 const isUnlocked=()=>unlocked>0&&Date.now()-unlocked<180000;
@@ -977,23 +1011,32 @@ function renderParent(){const B=$('#pBody');clearTimeout(lkT);
  const appr=[...pt.map(v=>`<li><span>Ticket: ${esc(v.n)}<em>${fmt(v.c)} coins · ${when(v.t)}</em></span><button class="btn pri sm" data-act="pp-given" data-id="${esc(v.id)}">Given</button><button class="btn ghost sm" data-act="pp-refund" data-id="${esc(v.id)}">Refund</button></li>`),
   ...pb.map(bd=>`<li><span>Badge: ${bd.n}<em>${bd.d} · asked ${when(S.pendB[bd.id])}</em></span><button class="btn pri sm" data-act="pp-badge-ok" data-id="${bd.id}">Approve · +50 XP</button><button class="btn ghost sm" data-act="pp-badge-no" data-id="${bd.id}">Not yet</button></li>`),
   ...pf.map(x=>`<li><span>Final battle: ${esc(x.n)}<em>A polished performance · asked ${when(x.j)}</em></span><button class="btn pri sm" data-act="pp-boss-ok" data-b="${esc(x.id)}">Defeated · +150 XP</button><button class="btn ghost sm" data-act="pp-boss-no" data-b="${esc(x.id)}">Not yet</button></li>`)];
- const recent=S.log.slice(-40).reverse(),fut=S.log.filter(e=>e.t>Date.now()+SKEW).length,ahead=S.maxT>Date.now()+SKEW,behind=clockBack();
+ const recent=S.log.slice(ppMore?-40:-10).reverse(),fut=S.log.filter(e=>e.t>Date.now()+SKEW).length,ahead=S.maxT>Date.now()+SKEW,behind=clockBack();
  const clk=(fut||ahead||behind)?`<h3>Clock warning</h3><p>${behind?"This device's clock is earlier than the last quest, so quests are paused here.":'Some activity is dated in the future'+(fut?' ('+fut+' '+(fut===1?'entry':'entries')+')':'')+'. That usually means the device date was changed to get extra turns.'}</p><div class="row"><button class="btn pri sm" data-act="pp-clock-fix">Remove future activity and unlock</button><button class="btn ghost sm" data-act="pp-clock-ok">The clock is right, just unlock</button></div>`:'';
- B.innerHTML=`${multi()?`<p class="pwho">${avHTML(me(),'lav')}<span>You're looking at <b>${esc(pname())}</b>'s game. Approvals, activity, goal, limit and shop on this page are just for ${esc(pname())}. Switch players to see someone else's.</span></p>`:''}${clk}<h3>Waiting for your okay</h3>${appr.length?'<ul class="plist">'+appr.join('')+'</ul>':'<p class="muted">Nothing waiting right now.</p>'}
- <h3>Recent activity</h3><p class="muted small">Each entry shows when it was logged, so a burst of taps is easy to spot. Remove anything that didn't really happen.</p>
- ${recent.length?'<ul class="plist act">'+recent.map(e=>`<li><span>${esc(e.l)}<em>${when(e.t)} · ${e.x>=0?'+':''}${e.x} XP</em></span>${['quest','side','bonus','wild','back'].includes(e.k)?`<button class="btn ghost sm" data-act="pp-rm" data-id="${esc(e.id)}">Remove</button>`:''}</li>`).join('')+'</ul>':'<p class="muted">No activity yet.</p>'}
- <h3>Wild monsters</h3><p class="muted small">Hear her practicing? Send a surprise battle to her screen. It doesn't count toward her 2 a day.</p><div class="row"><button class="btn pri sm" data-act="pp-wild">Send a wild monster</button></div>
+ const L=playerList(),kids=multi()?`<div class="kids" aria-label="Players">${L.map(p=>{const q=p.id===PID?liveSum():p.s,n=q?q.p:0;return `<button class="kid${p.id===PID?' on':''}" data-act="pp-kid" data-id="${p.id}" aria-pressed="${p.id===PID}">${avHTML(p,'kav')}<span>${esc(p.n||'Player')}</span>${n?`<b class="kdot" aria-label="${n} waiting">${n}</b>`:''}</button>`}).join('')}</div>`:'';
+ const px=xp(),pr=rankOf(px),pL=levelOf(Math.max(0,px)),pt2=dayXP(dkey()),pw=weekStreak();
+ const prog=`<div class="pprog">${avHTML(me(),'pav2')}<div><b>${esc(pname()||'Player')}</b><span class="pr1">${RANKS[pr].n} · Level ${pL} · ${fmt(px)} XP</span><span>Today: ${fmt(pt2)} of ${S.goal} XP${pt2>=S.goal?' ✓':''}</span><span>This week: ${Math.min(pw.cur,7)} practice ${pw.cur===1?'day':'days'} · ${fmt(coins())} ${coins()===1?'coin':'coins'}</span></div></div>`;
+ const TABS=[['today','Today',appr.length],['give','Give',0],['shop','Shop',0],['set','Settings',0]];
+ const sec=(k,h)=>`<section class="psec"${ppTab===k?'':' hidden'}>${h}</section>`;
+ B.innerHTML=`<div class="hubtop">${kids}<div class="ptabs" role="tablist">${TABS.map(([k,l,n])=>`<button class="ptab${ppTab===k?' on':''}" data-act="pp-tab" data-t="${k}" role="tab" aria-selected="${ppTab===k}">${l}${n?`<b class="kdot">${n}</b>`:''}</button>`).join('')}</div></div>`
+ +sec('today',`${prog}${clk}<h3>Waiting for your okay</h3>${appr.length?'<ul class="plist appr">'+appr.join('')+'</ul>':'<p class="muted">Nothing waiting right now.</p>'}
+ <h3>Recent activity</h3><p class="muted small">Each entry shows when it was logged. Remove anything that didn't really happen.</p>
+ ${recent.length?'<ul class="plist act">'+recent.map(e=>`<li><span>${esc(e.l)}<em>${when(e.t)} · ${e.x>=0?'+':''}${e.x} XP</em></span>${['quest','side','bonus','wild','back'].includes(e.k)?`<button class="btn ghost sm" data-act="pp-rm" data-id="${esc(e.id)}">Remove</button>`:''}</li>`).join('')+'</ul>':'<p class="muted">No activity yet.</p>'}${S.log.length>10?`<div class="row"><button class="btn ghost sm" data-act="pp-more">${ppMore?'Show less':'Show more'}</button></div>`:''}`)
+ +sec('give',`<h3>Wild monsters</h3><p class="muted small">Hear her practicing? Send a surprise battle to her screen. It doesn't count toward her 2 a day.</p><div class="row"><button class="btn pri sm" data-act="pp-wild">Send a wild monster</button></div>
  <h3>Award bonus XP</h3><p class="muted small">For a great lesson, a recital or a fix. A negative number corrects a mistake.</p>
- <div class="frow"><input id="bxAmt" type="number" inputmode="numeric" value="25" aria-label="XP amount"><input id="bxWhy" maxlength="60" placeholder="Reason, such as Great lesson" aria-label="Reason"><button class="btn pri" data-act="pp-award">Award</button></div>
- <h3>Daily goal and limit</h3><p class="muted small">The limit caps XP from the quest list each day. Bingo, bosses, badges, the d20 and monthly challenges are extra.</p>
- <div class="frow"><label class="fl">Daily goal<input id="goalIn" type="number" min="5" max="500" value="${S.goal}"></label><label class="fl">Daily limit<input id="capIn" type="number" min="20" max="1000" value="${S.cap}"></label><button class="btn" data-act="pp-goal" style="align-self:end">Save</button></div>
- <h3>Reward shop</h3><p class="muted small">Name and coin price for each treasure. She earns 1 coin per 20 XP. ${BEGIN?'Steady practice, 15 minutes 5 days a week, comes to about 135–150 coins (about $35) a month.':'Steady practice, 5 days a week, comes to about 140–150 coins (about $35–40) a month.'}</p>
+ <div class="chips">${[10,25,50,100].map(n=>`<button class="btn ghost sm" data-act="pp-bx" data-n="${n}">+${n}</button>`).join('')}</div>
+ <div class="frow"><input id="bxAmt" type="number" inputmode="numeric" value="25" aria-label="XP amount"><input id="bxWhy" maxlength="60" placeholder="Reason, such as Great lesson" aria-label="Reason"><button class="btn pri" data-act="pp-award">Award</button></div>`)
+ +sec('shop',`<h3>Reward shop</h3><p class="muted small">Name and coin price for each treasure. She earns 1 coin per 20 XP. ${BEGIN?'Steady practice, 15 minutes 5 days a week, comes to about 135–150 coins (about $35) a month.':'Steady practice, 5 days a week, comes to about 140–150 coins (about $35–40) a month.'}</p>
  <div id="shopEd" style="display:grid;gap:8px">${shop().map(shopRow).join('')}</div>
- <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>
+ <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>`)
+ +sec('set',`<h3>Daily goal and limit</h3><p class="muted small">The limit caps XP from the quest list each day. Bingo, bosses, badges, the d20 and monthly challenges are extra.</p>
+ <div class="frow"><label class="fl">Daily goal<input id="goalIn" type="number" min="5" max="500" value="${S.goal}"></label><label class="fl">Daily limit<input id="capIn" type="number" min="20" max="1000" value="${S.cap}"></label><button class="btn" data-act="pp-goal" style="align-self:end">Save</button></div>
+ <!--more-->
  ${plSection()}
  ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div>${navigator.share?'<div class="row"><button class="btn pri" data-act="pp-send">Send to iPad</button></div><p class="muted small">Pick the iPad under AirDrop (or send it in Messages). On the iPad, open the link, then tap Share, Add to Home Screen.</p>':''}<div class="qr" id="famQR"></div><h3>Parent link</h3><p class="muted small">Opens straight to this Parent corner. Open it on your phone, then tap Share, Add to Home Screen, to keep it as its own icon.</p><div class="frow"><input id="parLink" readonly value="${esc(window.__pqLink()+'#parent')}" aria-label="Parent link"><button class="btn" data-act="pp-copy2">Copy</button></div>${navigator.share?'<div class="row"><button class="btn" data-act="pp-send2">Send to my phone</button></div>':''}`:''}
  <h3>Parent code</h3><div class="frow"><input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off" aria-label="New parent code"><button class="btn" data-act="pp-setpin">Change code</button></div>
- <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`;
+ <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`);
+ const ov=$('#parentOv .mbox'),th=$('#parentOv .th');if(ov&&th)ov.style.setProperty('--thh',th.offsetHeight+'px');
  if(window.__pqQR&&$('#famQR'))window.__pqQR($('#famQR'),window.__pqLink())}
 
 /* ---------- events ---------- */
@@ -1087,7 +1130,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  case 'pp-copy2':{const i=$('#parLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Parent link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
  case 'pp-send2':navigator.share({title:'Parent corner',url:window.__pqLink()+'#parent'}).catch(()=>{});break;
  case 'pp-send':navigator.share({title:document.title,url:window.__pqLink()}).catch(()=>{});break;
- case 'pp-close':$('#parentOv').hidden=true;unlocked=0;break;
+ case 'pp-close':{$('#parentOv').hidden=true;unlocked=0;let o=null;try{o=JSON.parse(sessionStorage.getItem(HUBK())||'null');sessionStorage.removeItem(HUBK())}catch(e){}
+  /* back to the kid this device was on before a parent looked at someone else's game */
+  if(o&&o.back&&o.back!==PID&&!PARENT_LINK&&playerList().some(p=>p.id===o.back)){const go=()=>{try{localStorage.setItem(window.__pqPK,o.back)}catch(e){}location.reload()};clearTimeout(saveT);if(dirty||saving)Promise.race([flush(),new Promise(r=>setTimeout(r,2500))]).then(go,go);else go()}
+  break}
+ case 'pp-tab':ppTab=b.dataset.t;renderParent();{const m=$('#parentOv .mbox');if(m)m.scrollTop=0}break;
+ case 'pp-kid':hubSwitch(b.dataset.id);break;
+ case 'pp-more':ppMore=!ppMore;renderParent();break;
+ case 'pp-bx':$('#bxAmt').value=b.dataset.n;$('#bxWhy').focus();break;
  case 'c-close':$('#celeb').hidden=true;break;
  case 'pp-unlock':{if(lk.u>Date.now()){renderParent();break}const v=$('#pinIn').value.trim();
   if(v===ppin()){lk={n:0,u:0};setLK();unlocked=Date.now();renderParent()}
@@ -1133,7 +1183,7 @@ let lastDay=dkey();
 function start(d){d=d||{};loadLocal();
  if(d.S){const h=norm(d.S);if(h.updatedAt>S.updatedAt)S=h}
  if(d.T&&PLANS[d.T.p]){T=Object.assign(T,d.T);if(T.run){T.st=Date.now();tI=setInterval(tick,500)}}
- show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();setTimeout(maybeNudge,1200);if(PARENT_LINK&&window.__pqKey){$('#parentOv').hidden=false;renderParent()}
+ show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();setTimeout(maybeNudge,1200);if((hubResume()||PARENT_LINK)&&window.__pqKey){$('#parentOv').hidden=false;renderParent()}
  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S:{...S,pin:''},T:{...T,el:tEl(),st:0}}));
  setInterval(()=>{if(dkey()!==lastDay){lastDay=dkey();render()}},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dkey()!==lastDay){lastDay=dkey();render()}if(T.run)renderTimer();renderPend()}})}
