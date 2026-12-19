@@ -947,7 +947,7 @@ function renderParent(){const B=$('#pBody');clearTimeout(lkT);
  <div id="shopEd" style="display:grid;gap:8px">${shop().map(shopRow).join('')}</div>
  <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>
  ${plSection()}
- ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div><div class="qr" id="famQR"></div>`:''}
+ ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div>${navigator.share?'<div class="row"><button class="btn pri" data-act="pp-send">Send to iPad</button></div><p class="muted small">Pick the iPad under AirDrop (or send it in Messages). On the iPad, open the link, then tap Share, Add to Home Screen.</p>':''}<div class="qr" id="famQR"></div>`:''}
  <h3>Parent code</h3><div class="frow"><input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off" aria-label="New parent code"><button class="btn" data-act="pp-setpin">Change code</button></div>
  <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`;
  if(window.__pqQR&&$('#famQR'))window.__pqQR($('#famQR'),window.__pqLink())}
@@ -1040,6 +1040,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   modal({title:'Remove '+p.n+'?',body:'<p>'+esc(p.n)+' leaves the player list. Their progress is kept: add a player with the same name to bring it all back.</p>',
    actions:[{label:'Keep',cls:'pri'},{label:'Remove',cls:'ghost',fn:()=>{plWrite({players:{[p.id]:{gone:true}}},p.n+' was removed.').then(ok=>{if(ok){plEd=null;renderParent()}})}}]});break}
  case 'pp-copy':{const i=$('#famLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Family link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
+ case 'pp-send':navigator.share({title:document.title,url:window.__pqLink()}).catch(()=>{});break;
  case 'pp-close':$('#parentOv').hidden=true;unlocked=0;break;
  case 'c-close':$('#celeb').hidden=true;break;
  case 'pp-unlock':{if(lk.u>Date.now()){renderParent();break}const v=$('#pinIn').value.trim();
