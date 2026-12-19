@@ -223,6 +223,7 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;-webkit
    <div class="th"><h2>Practice quest timer</h2><div class="seg2" role="group" aria-label="Timer length"><button data-act="plan" data-p="full" aria-pressed="true">30 min</button><button data-act="plan" data-p="short" aria-pressed="false">Theater day · 15</button></div></div>
    <div class="tbig"><div><p class="ph" id="tPhase">Warm-up quest</p><p class="muted" id="tDesc">Scales, technique or finger exercises</p></div><div class="clock" id="tClock">5:00</div></div>
    <div class="tbar" id="tBar"></div>
+   <div class="ttask" id="tTask" aria-live="polite"></div>
    <div class="row"><button class="btn pri" data-act="t-go" id="tGo">Start quest</button><button class="btn" data-act="t-skip">Next phase</button><button class="btn ghost" data-act="t-stop">Reset</button></div>
   </article>
   <h2 class="sh">Log a quest</h2>
@@ -450,6 +451,12 @@ button,.qb,.bq,.bd,.chk{touch-action:manipulation;-webkit-user-select:none;user-
 <style>
 .who{z-index:65;background:var(--sky)}
 #modal{z-index:45}
+.ttask{margin:12px 0 6px;padding:12px 14px;border-radius:16px;background:var(--panel2);display:grid;gap:8px}
+.ttask .tlab{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.ttask .tnow{font-size:18px;font-weight:700;line-height:1.35}
+.ttask .row{gap:8px;flex-wrap:wrap}.ttask p{margin:0}
+.ttask .tdone{color:var(--mint);font-weight:800;display:flex;gap:6px;align-items:center}.ttask .tdone svg{width:18px;height:18px}
+.nlist{margin:8px 0 0 22px;display:grid;gap:8px}
 .pkbox{width:min(100%,520px);display:grid;gap:12px}
 .pkbox h2{font-size:clamp(30px,6vw,42px);color:var(--gold);text-align:center;margin-bottom:6px}
 .pklist{display:grid;gap:12px}
@@ -691,7 +698,7 @@ function openWho(){whoOn=true;$('#whoList').innerHTML=playerList().map(p=>{const
 const bootT=Date.now();
 function maybeWho(){if(whoOn||!multi()||Date.now()-bootT>8000||!$('#parentOv').hidden||!$('#modal').hidden)return;try{if(sessionStorage.getItem(window.__pqWho))return}catch(e){}openWho()}
 function pickPlayer(id){try{sessionStorage.setItem(window.__pqWho,'1')}catch(e){}$('#who').hidden=true;
- if(id===PID||!playerList().some(p=>p.id===id))return;
+ if(id===PID||!playerList().some(p=>p.id===id)){maybeNudge();return}
  const go=()=>{try{localStorage.setItem(window.__pqPK,id)}catch(e){}location.reload()};
  const sw=()=>{clearTimeout(saveT);clearTimeout(sumT);const w=[];if(dirty||saving)w.push(flush());const q=liveSum(),o=RO&&RO.players[PID]&&RO.players[PID].s;
   if(RO&&RO.players[PID]&&window.__pqRoster&&!noDb&&(!o||o.r!==q.r||o.L!==q.L||o.p!==q.p))w.push(window.__pqRoster.write({players:{[PID]:{s:q}}}));
@@ -897,7 +904,7 @@ function checkWild(){const c=S.wild.cur,live=wildLive(c),o=$('#wild');
 function renderJournal(){const B=S.wild.book;$('#journal').innerHTML=WILD.map((w,i)=>{const m=i+1,n=B[m]|0,g=B['g'+m]|0;return `<div class="jc${n?'':' lock'}">${wildArt(m,false,!n)}<b>${n?w.n:'???'}</b><span>${n?'Beaten '+n+(n===1?' time':' times'):'Not met yet'}</span>${g?`<em>Golden ×${g}</em>`:''}</div>`}).join('')}
 const pendCount=()=>S.vouchers.filter(v=>v.st==='pending').length+Object.keys(S.pendB).length+S.bosses.filter(b=>b.j&&!b.s[5]).length;
 function renderPend(){const n=pendCount(),d=$('#pDot');d.hidden=!n;d.textContent=n;$('#nag').hidden=!!ppin();$('#clockNag').hidden=!clockBack()}
-function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild();queueSum()}
+function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild();queueSum();renderTask()}
 
 /* ---------- timer ---------- */
 let T={p:'full',run:false,st:0,el:0,ph:0,fin:false},tI=0,wake=null;
@@ -908,13 +915,49 @@ function renderTimer(){const s=tState();
  const sec=T.fin?0:Math.ceil(s.left/1000);$('#tClock').textContent=Math.floor(sec/60)+':'+pad(sec%60);
  let acc=0;$('#tBar').innerHTML=s.ms.map((m,i)=>{const f=Math.max(0,Math.min(1,(s.e-acc)/m));acc+=m;return `<div style="flex:${m}"><b><i style="width:${(f*100).toFixed(1)}%;background:${PH[i][2]}"></i></b><span>${PH[i][3]} ${m/60000}m</span></div>`}).join('');
  $('#tGo').textContent=T.run?'Pause':T.fin?'Start again':tEl()>0?'Resume':'Start quest';
- $$('[data-act=plan]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===T.p)))}
+ $$('[data-act=plan]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===T.p)));renderTask()}
 function lock(){try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 function rel(){try{wake&&wake.release();wake=null}catch(e){}}
 function tick(){const s=tState();
  if(s.i!==T.ph){T.ph=s.i;if(T.run){SND.chime();toast(PH[s.i][0]+' begins!')}}
  if(!T.fin&&tEl()>0&&s.e>=s.tot){T.run=false;T.el=s.tot;T.fin=true;clearInterval(tI);rel();if(T.sk)toast('Timer finished.');else{SND.fanfare();confetti(60);toast('Practice quest complete! Log your quests to collect XP.')}}
  renderTimer()}
+
+/* ---------- guided practice: what to do in each part of the timer, and the button to collect XP for it ---------- */
+let taskSig='';
+const doneToday=id=>{const k=dkey();return S.log.filter(x=>x.k==='quest'&&x.q===id&&x.d===k).length};
+function qBtn(id,lab){const q=QUESTS.find(x=>x.id===id);if(!q)return'';const n=doneToday(id),mx=QMAX[id]||2;
+ return n>=mx?`<p class="tdone">${CHECK} ${esc(q.n)}: done for today</p>`:`<button class="btn ${lab?'':'pri'}" data-act="q" data-id="${id}">${lab||(n?'I did it again':'I did it')} · +${q.x} XP</button>`}
+function bossNow(){const k=dkey(),y=dkey(addDays(new Date(),-1));
+ for(const bo of S.bosses){const nx=bo.s.indexOf(0);if(nx<0||bo.j)continue;const wait=bo.d.includes(k)||bo.d.includes(y);return{bo,nx,wait}}return null}
+function renderTask(){const el=$('#tTask');if(!el)return;const s=tState(),k=dkey(),started=T.run||tEl()>0||T.fin;let h;
+ if(!started)h=`<p class="tnow">Tap <b>Start quest</b>. In each part, this box shows what to do and the button to collect your XP.</p>`;
+ else if(T.fin){const t=dayXP(k);h=`<p class="tlab">Practice complete</p><p class="tnow">Great practice! You earned ${t} XP today.</p><p class="muted small">${t<S.goal?(S.goal-t)+" more XP reaches today's goal. Tap anything else you practiced in the quest list.":"You reached today's goal!"}</p>`}
+ else{const i=s.i;let what='',btn='',tip='';
+  if(i===0){what=PH[0][1];btn=qBtn('warm')+(QUESTS.some(q=>q.id==='tune')?qBtn('tune','Tuned up'):'')+($('[data-act=tuner]')?'<button class="btn" data-act="tuner">Open the tuner</button>':'')}
+  else if(i===1){const r=S.roll;
+   if(!r||r.d!==k){what='Roll the 20-sided die to get your side quest.';btn='<button class="btn pri" data-act="roll">Roll the die</button>'}
+   else if(!r.done){what=sideFor(r.d,r.n);btn=`<button class="btn pri" data-act="side-done">I did it · +${r.n===20?30:15} XP</button>`}
+   else{what='Side quest done! Pick any quest in the list below.'}}
+  else if(i===2){const b=bossNow();
+   if(b&&!b.wait){what='Boss battle: '+b.bo.n+'. '+(b.nx<5?'Stage '+(b.nx+1)+': '+STAGES[b.nx]:STAGES[5]);btn=`<button class="btn pri" data-act="stage" data-b="${esc(b.bo.id)}" data-s="${b.nx}">${b.nx<5?'Stage done!':'Ready for the final battle'}</button>`}
+   else{const q=QUESTS.find(x=>x.id==='teacher');what=q?q.n:PH[2][1];btn=qBtn('teacher');
+    tip=b?'The next stage of '+b.bo.n+' unlocks in a day or two.':'Tip: put your lesson song on the Bosses tab to battle it one stage at a time.'}}
+  else{what=PH[3][1];btn=qBtn('fun')}
+  h=`<p class="tlab">Right now: ${esc(PH[i][0])}</p><p class="tnow">${esc(what)}</p>${btn?`<div class="row">${btn}</div>`:''}${tip?`<p class="muted small">${esc(tip)}</p>`:''}${i<3?`<p class="muted small">Up next: ${esc(PH[i+1][0])}</p>`:''}`}
+ if(h!==taskSig){taskSig=h;el.innerHTML=h}}
+/* once a day per player on this device: say what today's practice looks like and start it */
+let nudged=false;
+function maybeNudge(t){t=t|0;if(nudged)return;
+ const busy=!$('#who').hidden||!$('#modal').hidden||!$('#parentOv').hidden||!$('#wild').hidden||!$('#celeb').hidden||(!ready&&!noDb);
+ if(busy){if(t<10)setTimeout(()=>maybeNudge(t+1),1500);return}
+ nudged=true;const k=dkey(),key=LSK+':nudge';let last='';try{last=localStorage.getItem(key)||''}catch(e){}
+ if(last===k||T.run||dayXP(k)>=S.goal)return;
+ try{localStorage.setItem(key,k)}catch(e){}
+ const L=PLANS[T.p],n=pname(),first=!S.log.length;
+ modal({title:(first?'Welcome to your quest':'Ready to practice')+(n?', '+n:'')+(first?'!':'?'),
+  body:`${first?'<p>Every time you practice something, you earn XP. XP moves you across the map and earns coins for prizes.</p>':''}<p>Today's practice has ${PH.length} parts. The timer tells you what to do in each one:</p><ol class="nlist">${PH.map((p,i)=>`<li><b>${esc(p[0])}</b> · ${L[i]} min<br><span class="muted">${esc(p[1])}</span></li>`).join('')}</ol>`,
+  actions:[{label:'Not now',cls:'ghost'},{label:'Start my practice',cls:'pri',fn:()=>{if(!T.run)$('#tGo').click();setTimeout(()=>{const c=$('#tGo').closest('.card');if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},80)}}]})}
 
 /* ---------- parent corner ---------- */
 let unlocked=0,lkT=0;
@@ -1087,7 +1130,7 @@ let lastDay=dkey();
 function start(d){d=d||{};loadLocal();
  if(d.S){const h=norm(d.S);if(h.updatedAt>S.updatedAt)S=h}
  if(d.T&&PLANS[d.T.p]){T=Object.assign(T,d.T);if(T.run){T.st=Date.now();tI=setInterval(tick,500)}}
- show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();
+ show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();setTimeout(maybeNudge,1200);
  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S:{...S,pin:''},T:{...T,el:tEl(),st:0}}));
  setInterval(()=>{if(dkey()!==lastDay){lastDay=dkey();render()}},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dkey()!==lastDay){lastDay=dkey();render()}if(T.run)renderTimer();renderPend()}})}
