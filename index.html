@@ -695,8 +695,8 @@ function openWho(){whoOn=true;$('#whoList').innerHTML=playerList().map(p=>{const
   return `<button class="pkb" data-act="who-pick" data-id="${p.id}">${avHTML(p,'pkav')}<span class="pkn"><b>${esc(p.n||'Player')}</b><small>${esc(rankLine(p))}</small>${q&&q.p?`<small class="pkp">${q.p} waiting for a parent</small>`:''}</span></button>`}).join('');
  $('#who').hidden=false;setTimeout(()=>{const f=$('#whoList button');if(f)f.focus()},40)}
 /* opens by itself only when the game starts (or the list first arrives on a new device), never in the middle of play */
-const bootT=Date.now();
-function maybeWho(){if(whoOn||!multi()||Date.now()-bootT>8000||!$('#parentOv').hidden||!$('#modal').hidden)return;try{if(sessionStorage.getItem(window.__pqWho))return}catch(e){}openWho()}
+const bootT=Date.now(),PARENT_LINK=location.hash==='#parent';
+function maybeWho(){if(whoOn||PARENT_LINK||!multi()||Date.now()-bootT>8000||!$('#parentOv').hidden||!$('#modal').hidden)return;try{if(sessionStorage.getItem(window.__pqWho))return}catch(e){}openWho()}
 function pickPlayer(id){try{sessionStorage.setItem(window.__pqWho,'1')}catch(e){}$('#who').hidden=true;
  if(id===PID||!playerList().some(p=>p.id===id)){maybeNudge();return}
  const go=()=>{try{localStorage.setItem(window.__pqPK,id)}catch(e){}location.reload()};
@@ -948,7 +948,7 @@ function renderTask(){const el=$('#tTask');if(!el)return;const s=tState(),k=dkey
  if(h!==taskSig){taskSig=h;el.innerHTML=h}}
 /* once a day per player on this device: say what today's practice looks like and start it */
 let nudged=false;
-function maybeNudge(t){t=t|0;if(nudged)return;
+function maybeNudge(t){t=t|0;if(nudged||PARENT_LINK)return;
  const busy=!$('#who').hidden||!$('#modal').hidden||!$('#parentOv').hidden||!$('#wild').hidden||!$('#celeb').hidden||(!ready&&!noDb);
  if(busy){if(t<10)setTimeout(()=>maybeNudge(t+1),1500);return}
  nudged=true;const k=dkey(),key=LSK+':nudge';let last='';try{last=localStorage.getItem(key)||''}catch(e){}
@@ -968,6 +968,7 @@ const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-US',{weekday:
 const fmtWait=s=>{const n=s<60?s:Math.ceil(s/60),u=s<60?'second':'minute';return n+' '+u+(n===1?'':'s')};
 const shopRow=it=>`<div class="frow se" data-id="${esc(it.id)}"><input class="seN" maxlength="80" value="${esc(it.n)}" aria-label="Reward name"><input class="seC" type="number" min="1" value="${+it.c||1}" aria-label="Coin price"><button class="ib" data-act="pp-shop-rm" aria-label="Remove reward">×</button></div>`;
 function renderParent(){const B=$('#pBody');clearTimeout(lkT);
+ if(!ready&&!noDb&&window.__pqKey){B.innerHTML='<p class="muted">Loading your family\'s game…</p>';lkT=setTimeout(()=>{if(!$('#parentOv').hidden)renderParent()},600);return}
  if(!ppin()){B.innerHTML='<p><b>Grown-ups only.</b> Pick a 4-digit code '+esc(pname()||'your player')+' doesn\'t know. You\'ll use it to approve rewards, badges and final boss battles.</p><label for="pinNew">New parent code</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><label for="pinNew2">Type it again</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><div class="mact"><button class="btn pri" data-act="pp-setpin">Save code</button></div>';return}
  if(!isUnlocked()){unlocked=0;const wait=Math.ceil((lk.u-Date.now())/1000);
   B.innerHTML=`<p>Enter the parent code to continue.</p><label for="pinIn">Parent code</label><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"${wait>0?' disabled':''}><p class="err" id="pinErr">${wait>0?'Too many tries. Try again in '+fmtWait(wait)+'.':''}</p><div class="mact"><button class="btn pri" data-act="pp-unlock"${wait>0?' disabled':''}>Unlock</button></div>`;
@@ -990,7 +991,7 @@ function renderParent(){const B=$('#pBody');clearTimeout(lkT);
  <div id="shopEd" style="display:grid;gap:8px">${shop().map(shopRow).join('')}</div>
  <div class="row"><button class="btn sm" data-act="pp-shop-add">Add reward</button><button class="btn pri sm" data-act="pp-shop-save">Save shop</button><button class="btn ghost sm" data-act="pp-shop-reset">Restore default shop</button></div>
  ${plSection()}
- ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div>${navigator.share?'<div class="row"><button class="btn pri" data-act="pp-send">Send to iPad</button></div><p class="muted small">Pick the iPad under AirDrop (or send it in Messages). On the iPad, open the link, then tap Share, Add to Home Screen.</p>':''}<div class="qr" id="famQR"></div>`:''}
+ ${window.__pqKey?`<h3>Add a device</h3><p class="muted small">Open this link on each player's iPad and on your phone, then tap Share, Add to Home Screen. Every player uses the same link. Anyone with the link can open the game, so only share it with family.</p><div class="frow"><input id="famLink" readonly value="${esc(window.__pqLink())}" aria-label="Family link"><button class="btn" data-act="pp-copy">Copy</button></div>${navigator.share?'<div class="row"><button class="btn pri" data-act="pp-send">Send to iPad</button></div><p class="muted small">Pick the iPad under AirDrop (or send it in Messages). On the iPad, open the link, then tap Share, Add to Home Screen.</p>':''}<div class="qr" id="famQR"></div><h3>Parent link</h3><p class="muted small">Opens straight to this Parent corner. Open it on your phone, then tap Share, Add to Home Screen, to keep it as its own icon.</p><div class="frow"><input id="parLink" readonly value="${esc(window.__pqLink()+'#parent')}" aria-label="Parent link"><button class="btn" data-act="pp-copy2">Copy</button></div>${navigator.share?'<div class="row"><button class="btn" data-act="pp-send2">Send to my phone</button></div>':''}`:''}
  <h3>Parent code</h3><div class="frow"><input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off" aria-label="New parent code"><button class="btn" data-act="pp-setpin">Change code</button></div>
  <p class="muted small" style="margin-top:12px">${syncNote()} The Parent corner locks itself after 3 minutes.</p>`;
  if(window.__pqQR&&$('#famQR'))window.__pqQR($('#famQR'),window.__pqLink())}
@@ -1083,13 +1084,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   modal({title:'Remove '+p.n+'?',body:'<p>'+esc(p.n)+' leaves the player list. Their progress is kept: add a player with the same name to bring it all back.</p>',
    actions:[{label:'Keep',cls:'pri'},{label:'Remove',cls:'ghost',fn:()=>{plWrite({players:{[p.id]:{gone:true}}},p.n+' was removed.').then(ok=>{if(ok){plEd=null;renderParent()}})}}]});break}
  case 'pp-copy':{const i=$('#famLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Family link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
+ case 'pp-copy2':{const i=$('#parLink');(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(()=>toast('Parent link copied.')).catch(()=>{i.select();toast('Select the link and copy it.')});break}
+ case 'pp-send2':navigator.share({title:'Parent corner',url:window.__pqLink()+'#parent'}).catch(()=>{});break;
  case 'pp-send':navigator.share({title:document.title,url:window.__pqLink()}).catch(()=>{});break;
  case 'pp-close':$('#parentOv').hidden=true;unlocked=0;break;
  case 'c-close':$('#celeb').hidden=true;break;
  case 'pp-unlock':{if(lk.u>Date.now()){renderParent();break}const v=$('#pinIn').value.trim();
   if(v===ppin()){lk={n:0,u:0};setLK();unlocked=Date.now();renderParent()}
   else{lk.n++;if(lk.n>=3)lk.u=Date.now()+60000*2**(lk.n-3);setLK();SND.soft();renderParent();if(lk.u<=Date.now())$('#pinErr').textContent="That code doesn't match."}break}
- case 'pp-setpin':{if(ppin()&&!isUnlocked()){renderParent();break}const v=$('#pinNew').value.trim(),v2=$('#pinNew2')?$('#pinNew2').value.trim():v;
+ case 'pp-setpin':{if(!ready&&!noDb&&window.__pqKey)break;if(ppin()&&!isUnlocked()){renderParent();break}const v=$('#pinNew').value.trim(),v2=$('#pinNew2')?$('#pinNew2').value.trim():v;
   if(!/^\d{4}$/.test(v)){toast('Use exactly 4 digits.');break}if(v!==v2){toast("The two codes don't match.");break}
   const done=()=>{act(()=>{S.pin=v},{parent:true});unlocked=Date.now();renderParent();toast('Parent code saved.')};
   if(RO){b.disabled=true;plWrite({pin:v}).then(ok=>{b.disabled=false;if(ok)done()});break}
@@ -1130,7 +1133,7 @@ let lastDay=dkey();
 function start(d){d=d||{};loadLocal();
  if(d.S){const h=norm(d.S);if(h.updatedAt>S.updatedAt)S=h}
  if(d.T&&PLANS[d.T.p]){T=Object.assign(T,d.T);if(T.run){T.st=Date.now();tI=setInterval(tick,500)}}
- show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();setTimeout(maybeNudge,1200);
+ show(location.hash.slice(1));render();renderTimer();renderMute();setSync('local');connect();loadArt();maybeWho();trackUI();setTimeout(maybeNudge,1200);if(PARENT_LINK&&window.__pqKey){$('#parentOv').hidden=false;renderParent()}
  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S:{...S,pin:''},T:{...T,el:tEl(),st:0}}));
  setInterval(()=>{if(dkey()!==lastDay){lastDay=dkey();render()}},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(dkey()!==lastDay){lastDay=dkey();render()}if(T.run)renderTimer();renderPend()}})}
