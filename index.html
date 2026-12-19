@@ -17,6 +17,10 @@
 (()=>{const ok=k=>/^[A-Za-z0-9_-]{24,64}$/.test(k||'');let k=null;
  try{const u=new URL(location.href);k=u.searchParams.get('f');if(ok(k)){const p=localStorage.getItem('pq-family');if(ok(p)&&p!==k)window.__pqPrev=p;localStorage.setItem('pq-family',k)}else{k=localStorage.getItem('pq-family');if(ok(k)){u.searchParams.set('f',k);history.replaceState(null,'',u.pathname+u.search+u.hash)}}}catch(e){}
  window.__pqKey=ok(k)?k:null;
+ /* A new version of the game just took over (it can happen within a split second of opening): reload into it,
+    unless she's mid-practice or a parent is busy, then offer it instead. Listening here, first thing, so the moment isn't missed. */
+ try{if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||window.__pqReloading)return;
+  if(window.__pqBusy&&window.__pqBusy()){if(window.__pqUpdateReady)window.__pqUpdateReady();return}window.__pqReloading=true;location.reload()})}}catch(e){}
  /* Which player this device is on. 'main' is the first player, saved under the family key; each other player has a save of their own. */
  const K=window.__pqKey,PK='pq-player:'+K;let p='main';try{const v=K&&localStorage.getItem(PK);if(/^p[a-z0-9]{6}$/.test(v||''))p=v}catch(e){}
  window.__pqPlayer=p;window.__pqDoc=K?(p==='main'?K:K+'-'+p):null;window.__pqPK=PK;window.__pqWho='pq-who:'+K;window.__pqRK='pq-roster:'+K;
@@ -984,6 +988,10 @@ function maybeNudge(t){t=t|0;if(nudged||PARENT_LINK||!$('#parentOv').hidden&&isU
  modal({title:(first?'Welcome to your quest':'Ready to practice')+(n?', '+n:'')+(first?'!':'?'),
   body:`${first?'<p>Every time you practice something, you earn XP. XP moves you across the map and earns coins for prizes.</p>':''}<p>Today's practice has ${PH.length} parts. The timer tells you what to do in each one:</p><ol class="nlist">${PH.map((p,i)=>`<li><b>${esc(p[0])}</b> · ${L[i]} min<br><span class="muted">${esc(p[1])}</span></li>`).join('')}</ol>`,
   actions:[{label:'Not now',cls:'ghost'},{label:'Start my practice',cls:'pri',fn:()=>{if(!T.run)$('#tGo').click();setTimeout(()=>{const c=$('#tGo').closest('.card');if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},80)}}]})}
+
+/* ---------- updates: cloud.js reloads into a new version unless something is in progress ---------- */
+window.__pqBusy=()=>T.run||!$('#modal').hidden||!$('#wild').hidden||(!$('#parentOv').hidden&&isUnlocked());
+window.__pqUpdateReady=()=>toast('A new version of the game is ready.',{label:'Update',fn:()=>location.reload()});
 
 /* ---------- parent corner ---------- */
 let unlocked=0,lkT=0,ppTab='today',ppMore=false;

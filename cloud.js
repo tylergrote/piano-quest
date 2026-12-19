@@ -11,7 +11,7 @@ const KEY_OK = k => /^[A-Za-z0-9_-]{24,64}$/.test(k || '');
 const familyLink = k => location.origin + location.pathname + '?f=' + k;
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').catch(() => {});   // the page's first script reloads into a new version when one takes over
 }
 
 let fbPromise = null;
