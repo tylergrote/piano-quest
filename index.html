@@ -300,6 +300,10 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;-webkit
  <p id="bossHelp">Turn each big piece into a boss and beat it in six stages, one stage every other day. A parent or teacher judges the final battle, and a win is worth 150 XP.</p>
  <form id="bossForm" class="addf"><label for="bossName" class="sr">Piece name</label><input id="bossName" maxlength="60" placeholder="Name of a piece you're learning" autocomplete="off"><button class="btn pri" type="submit">Summon boss</button></form>
  <div id="bosses" class="bosses"></div>
+ <h2 class="sh" style="margin-top:30px">Mini-bosses</h2>
+ <p class="muted" style="margin:6px 0 0">A mini-boss is one tricky spot, like a hard part of a song or a tricky change. Beat it in one practice: 3 quick steps, 10 XP each, plus 10 more for the win.</p>
+ <form id="miniForm" class="addf"><label for="miniName" class="sr">Tricky spot</label><input id="miniName" maxlength="60" placeholder="A tricky spot, like the hard part of a song" autocomplete="off"><button class="btn pri" type="submit">Summon mini-boss</button></form>
+ <div id="minis" class="bosses"></div>
  <h2 class="sh" style="margin-top:30px">Wild monster journal</h2>
  <p class="muted" style="margin:6px 0 14px">Wild monsters can jump out when you log a quest, up to twice a day. Beat them to fill your journal. Golden ones are rare!</p>
  <div class="journal" id="journal"></div>
@@ -455,6 +459,7 @@ button,.qb,.bq,.bd,.chk{touch-action:manipulation;-webkit-user-select:none;user-
 <style>
 .who{z-index:65;background:var(--sky)}
 #modal{z-index:45}
+.mboss .bh svg{width:92px}.mboss .bh h3{font-size:21px}.mwon{margin-top:12px}
 #parentOv .mbox.wide{padding-top:0}
 #parentOv .th{position:sticky;top:0;z-index:3;background:var(--panel);padding:16px 0 6px;margin-bottom:-10px}
 .hubtop{position:sticky;top:var(--thh,58px);z-index:2;background:var(--panel);display:grid;gap:10px;padding:4px 0 12px;border-bottom:1px solid var(--line);margin-bottom:2px}
@@ -623,15 +628,16 @@ function loadArt(){ART_FILES.forEach(f=>{const im=new Image();im.decoding='async
  im.onerror=()=>{ART[f]=false};im.src='art/'+f})}
 
 /* ---------- state ---------- */
-const blank=()=>({v:1,log:[],arch:0,vouchers:[],shop:null,bosses:[],badges:{},pendB:{},bingo:{w:'',m:[12],d:{}},months:{},mt:{d:'',n:0},theater:[],milestone:'',goal:50,cap:100,pin:'',name:'',roll:null,maxT:0,wild:{d:'',n:0,cur:null,book:{}},updatedAt:0});
+const blank=()=>({v:1,log:[],arch:0,vouchers:[],shop:null,bosses:[],minis:[],badges:{},pendB:{},bingo:{w:'',m:[12],d:{}},months:{},mt:{d:'',n:0},theater:[],milestone:'',goal:50,cap:100,pin:'',name:'',roll:null,maxT:0,wild:{d:'',n:0,cur:null,book:{}},updatedAt:0});
 function norm(o){const s=Object.assign(blank(),JSON.parse(JSON.stringify(o||{})));
- for(const k of ['log','vouchers','bosses','theater'])if(!Array.isArray(s[k]))s[k]=[];
+ for(const k of ['log','vouchers','bosses','theater','minis'])if(!Array.isArray(s[k]))s[k]=[];
  if(!s.bingo||!Array.isArray(s.bingo.m))s.bingo={w:'',m:[12],d:{}};if(!s.bingo.d||typeof s.bingo.d!=='object')s.bingo.d={};
  if(!s.badges||typeof s.badges!=='object')s.badges={};
  if(!s.months||typeof s.months!=='object')s.months={};if(!s.pendB||typeof s.pendB!=='object')s.pendB={};if(!s.mt||typeof s.mt!=='object')s.mt={d:'',n:0};
  if(s.shop!==null&&!Array.isArray(s.shop))s.shop=null;
  s.goal=Math.max(5,Math.min(500,Math.round(+s.goal)||50));s.cap=Math.max(20,Math.min(1000,Math.round(+s.cap)||100));if((+s.v||1)<2){if(s.cap===150)s.cap=100;s.v=2}s.arch=+s.arch||0;s.name=String(s.name||'').slice(0,20);s.maxT=+s.maxT||0;if(!s.wild||typeof s.wild!=='object')s.wild={d:'',n:0,cur:null,book:{}};if(!s.wild.book||typeof s.wild.book!=='object')s.wild.book={};if(!s.wild.cur||typeof s.wild.cur!=='object'||!WILD[s.wild.cur.m-1])s.wild.cur=null;s.wild.n=+s.wild.n||0;s.updatedAt=+s.updatedAt||0;
  s.log=s.log.filter(e=>e&&typeof e==='object').map(e=>({...e,x:Math.round(+e.x)||0}));
+ s.minis=s.minis.filter(m=>m&&typeof m==='object'&&m.id).map(m=>({id:String(m.id),n:String(m.n||'').slice(0,60),s:[0,1,2].map(i=>m.s&&m.s[i]?1:0),d:[0,1,2].map(i=>String(m.d&&m.d[i]||'')),l:[0,1,2,3].map(i=>String(m.l&&m.l[i]||'')),t:[0,1,2].map(i=>+(m.t&&m.t[i])||0),at:+m.at||0,won:+m.won||0})).slice(0,16);
  s.bosses.forEach(b=>{if(!Array.isArray(b.s)||b.s.length!==6)b.s=[0,0,0,0,0,0];if(!b.id)b.id=uid();if(!Array.isArray(b.d)||b.d.length!==6)b.d=['','','','','',''];});
  return s}
 let S=blank();
@@ -886,6 +892,15 @@ function renderBosses(){const el=$('#bosses');
   return `<article class="boss card${dead?' dead':''}"><div class="bh">${monster(bo.id,dead)}<div><p class="muted">${dead?'Defeated · +150 XP earned':'Boss battle · 150 XP reward'}</p><h3>${esc(bo.n)}</h3><div class="hp" role="img" aria-label="Boss health ${hp} of 6">${[0,1,2,3,4,5].map(i=>`<i class="${i<hp?'on':''}"></i>`).join('')}</div></div></div>
   <ul class="stages">${STAGES.map((st,i)=>`<li><button class="chk${bo.s[i]?' on':''}${i===5&&bo.j&&!bo.s[5]?' wait':''}" data-act="stage" data-b="${id}" data-s="${i}" aria-pressed="${!!bo.s[i]}"><span class="box">${bo.s[i]?CHECK:i===5&&bo.j?'…':''}</span><span class="st">${i<5?'Stage '+(i+1)+': ':''}${st}</span></button></li>`).join('')}</ul>${tip?`<p class="muted small" style="margin-bottom:10px">${tip}</p>`:''}
   <button class="btn ghost sm" data-act="boss-rm" data-b="${id}">Remove boss</button></article>`}).join('')}
+/* mini-bosses: 3 steps in one practice; a short wait between steps so each one gets really played */
+const MINI=['Play it slowly, 3 times','Play it a little faster, 3 times','Play it 3 times in a row with no mistakes'],MINI_GAP=45000;
+const miniNow=()=>S.minis.find(m=>!m.won);
+function renderMinis(){const el=$('#minis');if(!el)return;const L=S.minis.filter(m=>!m.won),W=S.minis.filter(m=>m.won).slice(0,6);
+ el.innerHTML=(L.length?L.map(mo=>{const done=mo.s.filter(Boolean).length,id=esc(mo.id);
+  return `<article class="boss card mboss"><div class="bh">${monster(mo.id,false)}<div><p class="muted">Mini-boss · 40 XP</p><h3>${esc(mo.n)}</h3><div class="hp" role="img" aria-label="Mini-boss health ${3-done} of 3">${[0,1,2].map(i=>`<i class="${i<3-done?'on':''}"></i>`).join('')}</div></div></div>
+  <ul class="stages">${MINI.map((st,i)=>`<li><button class="chk${mo.s[i]?' on':''}" data-act="mini" data-b="${id}" data-s="${i}" aria-pressed="${!!mo.s[i]}"><span class="box">${mo.s[i]?CHECK:''}</span><span class="st">Step ${i+1}: ${st}</span></button></li>`).join('')}</ul>
+  <button class="btn ghost sm" data-act="mini-rm" data-b="${id}">Remove</button></article>`}).join(''):'<p class="empty">No mini-bosses right now. Summon one for a tricky spot you want to fix today.</p>')
+  +(W.length?`<p class="muted small mwon">Beaten: ${W.map(x=>esc(x.n)).join(' · ')}</p>`:'')}
 function renderBadges(){let n=0;$('#badges').innerHTML=BADGES.map(bd=>{const t=S.badges[bd.id];if(t)n++;
  const pb=!t&&S.pendB[bd.id];return `<button class="bd${t?' on':pb?' pend':''}" data-act="badge" data-id="${bd.id}">${crest(bd.g,!!t)}<b>${bd.n}</b><span>${bd.d}</span><em>${t?'Earned '+shortD(new Date(t)):pb?'Waiting for a parent':'+50 XP'}</em></button>`}).join('');
  $('#bdCount').textContent=n+' of '+BADGES.length+' collected'}
@@ -934,7 +949,7 @@ function checkWild(){const c=S.wild.cur,live=wildLive(c),o=$('#wild');
 function renderJournal(){const B=S.wild.book;$('#journal').innerHTML=WILD.map((w,i)=>{const m=i+1,n=B[m]|0,g=B['g'+m]|0;return `<div class="jc${n?'':' lock'}">${wildArt(m,false,!n)}<b>${n?w.n:'???'}</b><span>${n?'Beaten '+n+(n===1?' time':' times'):'Not met yet'}</span>${g?`<em>Golden ×${g}</em>`:''}</div>`}).join('')}
 const pendCount=()=>S.vouchers.filter(v=>v.st==='pending').length+Object.keys(S.pendB).length+S.bosses.filter(b=>b.j&&!b.s[5]).length;
 function renderPend(){const n=pendCount(),d=$('#pDot');d.hidden=!n;d.textContent=n;$('#nag').hidden=!!ppin();$('#clockNag').hidden=!clockBack()}
-function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderBadges();renderVault();renderPend();renderJournal();checkWild();queueSum();renderTask()}
+function render(){renderHUD();renderMap();renderQuestCounts();renderLog();renderWeek();renderSeason();renderRoll();renderBingo();renderBosses();renderMinis();renderBadges();renderVault();renderPend();renderJournal();checkWild();queueSum();renderTask()}
 
 /* ---------- timer ---------- */
 let T={p:'full',run:false,st:0,el:0,ph:0,fin:false},tI=0,wake=null;
@@ -971,6 +986,7 @@ function renderTask(){const el=$('#tTask');if(!el)return;const s=tState(),k=dkey
    else{what='Side quest done! Pick any quest in the list below.'}}
   else if(i===2){const b=bossNow();
    if(b&&!b.wait){what='Boss battle: '+b.bo.n+'. '+(b.nx<5?'Stage '+(b.nx+1)+': '+STAGES[b.nx]:STAGES[5]);btn=`<button class="btn pri" data-act="stage" data-b="${esc(b.bo.id)}" data-s="${b.nx}">${b.nx<5?'Stage done!':'Ready for the final battle'}</button>`}
+   else if(miniNow()){const m=miniNow(),nx=m.s.indexOf(0);what='Mini-boss: '+m.n+'. Step '+(nx+1)+': '+MINI[nx];btn=`<button class="btn pri" data-act="mini" data-b="${esc(m.id)}" data-s="${nx}">${nx<2?'Step done!':'Beat it!'}</button>`;tip='Then do your teacher homework from the quest list.'}
    else{const q=QUESTS.find(x=>x.id==='teacher');what=q?q.n:PH[2][1];btn=qBtn('teacher');
     tip=b?'The next stage of '+b.bo.n+' unlocks in a day or two.':'Tip: put your lesson song on the Bosses tab to battle it one stage at a time.'}}
   else{what=PH[3][1];btn=qBtn('fun')}
@@ -1080,6 +1096,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   const cnt=()=>S.log.filter(x=>x.k==='bingo'&&String(x.q).startsWith(w+':')).length,before=cnt();
   if(!act(()=>{if(S.bingo.w!==w)S.bingo={w,m:[12],d:{}};const m=S.bingo.m,d=S.bingo.d,j=m.indexOf(i);if(j>=0){m.splice(j,1);delete d[i]}else{m.push(i);d[i]=k}reconcileBingo()}))break;
   if(cnt()>before){if(findLog('bingo',w+':all')&&S.bingo.m.length===25)celebrate('Piano bingo','Blackout!','Every square on the board. +100 XP!',crest('star',true,true));else{const last=S.log.filter(x=>x.k==='bingo').slice(-1)[0];SND.fanfare();confetti(50);toast(last&&last.x===0?'BINGO! This week\'s line bonus is maxed, but it still counts toward a blackout.':'BINGO! +50 XP')}}else SND.soft();break}
+ case 'mini':{const mid=b.dataset.b,i=+b.dataset.s,mo=S.minis.find(x=>x.id===mid);if(!mo||mo.won)break;const k=dkey(),nx=mo.s.indexOf(0);
+  if(mo.s[i]){if(i!==mo.s.lastIndexOf(1)||mo.d[i]!==k){SND.soft();toast('Only your last step from today can be undone.');break}
+   act(()=>{const o=S.minis.find(x=>x.id===mid);if(!o)return;rmLog(o.l[i]);o.s[i]=0;o.d[i]='';o.l[i]='';o.t[i]=0});SND.soft();break}
+  if(i!==nx){SND.soft();toast('Beat step '+(nx+1)+' first!');break}
+  const wait=MINI_GAP-(Date.now()-Math.max(...mo.t));
+  if(nx>0&&wait>0){SND.soft();toast('Play it for real first! The next step opens in '+Math.ceil(wait/1000)+' seconds.');break}
+  const add=nx===2?20:10;if(questXP(k)+add>S.cap){SND.soft();toast("You've reached today's "+S.cap+' XP limit. This mini-boss will wait for tomorrow!');break}
+  const lid=uid(),bid=uid(),wb=welcomeDue(),nm=mo.n;
+  if(!act(()=>{const o=S.minis.find(x=>x.id===mid);if(!o)return;addLog('quest','mini','Mini-boss '+o.n+': step '+(nx+1),10,lid);o.s[nx]=1;o.d[nx]=k;o.l[nx]=lid;o.t[nx]=Date.now();
+   if(nx===2){addLog('quest','mini','Mini-boss beaten: '+o.n,10,bid);o.l[3]=bid;o.won=Date.now()}}))break;
+  if(wb)welcomeBack();
+  if(nx===2)celebrate('Mini-boss','Defeated!',nm+' is beaten. +20 XP!',monster(mid,true));else{SND.quest();floatXP(b,'+10 XP')}break}
+ case 'mini-rm':{const mid=b.dataset.b,mo=S.minis.find(x=>x.id===mid);if(!mo)break;
+  modal({title:'Remove this mini-boss?',body:`<p>${esc(mo.n)} goes away. Any XP you already earned from it stays.</p>`,actions:[{label:'Keep it',cls:'pri'},{label:'Remove',cls:'ghost',fn:()=>{act(()=>{S.minis=S.minis.filter(x=>x.id!==mid)})}}]});break}
  case 'stage':{const id=b.dataset.b,i=+b.dataset.s,bo=findBoss(id);if(!bo)break;const k=dkey(),nx=bo.s.indexOf(0);
   if(bo.s[i]){if(i===5){toast('A judge approved this battle, so it stays won.');break}
    if(i!==bo.s.lastIndexOf(1)||bo.d[i]!==k){SND.soft();toast("Earlier stages are locked in. Only today's stage can be undone.");break}
@@ -1173,6 +1203,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 $('#bossForm').addEventListener('submit',e=>{e.preventDefault();ac();const v=$('#bossName').value.trim().slice(0,60);if(!v)return;
  if(S.bosses.filter(x=>!x.s.every(Boolean)).length>=6){SND.soft();toast("You're already battling 6 bosses. Defeat one first!");return}
  act(()=>{S.bosses.unshift({id:uid(),n:v,s:[0,0,0,0,0,0],d:['','','','','',''],t:Date.now()})});$('#bossName').value='';SND.fanfare();toast('A wild '+v+' appears!')});
+$('#miniForm').addEventListener('submit',e=>{e.preventDefault();ac();const v=$('#miniName').value.trim().slice(0,60);if(!v)return;
+ if(S.minis.filter(x=>!x.won).length>=4){SND.soft();toast('You already have 4 mini-bosses to beat. Beat one first!');return}
+ act(()=>{S.minis.unshift({id:uid(),n:v,s:[0,0,0],d:['','',''],l:['','','',''],t:[0,0,0],at:Date.now(),won:0});const w=S.minis.filter(x=>x.won);if(w.length>10){const old=new Set(w.slice(10).map(x=>x.id));S.minis=S.minis.filter(x=>!old.has(x.id))}});
+ $('#miniName').value='';SND.fanfare();toast('A mini-boss appears: '+v+'!')});
 $$('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o){if(o.id==='wild'&&S.wild.cur)wildHid=S.wild.cur.t0;o.hidden=true;if(o.id==='parentOv')unlocked=false}}));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&S.wild.cur)wildHid=S.wild.cur.t0;if((e.metaKey||e.ctrlKey)&&/^[1-5]$/.test(e.key)&&$('#modal').hidden&&$('#parentOv').hidden){e.preventDefault();const v=VIEWS[+e.key-1];location.hash=v;show(v);window.scrollTo(0,0);return}if(e.key==='Escape'){$$('.ov').forEach(o=>{o.hidden=true});unlocked=false}
  if(e.key==='Enter'&&e.target.id==='pinIn'){e.preventDefault();$('[data-act=pp-unlock]').click()}
